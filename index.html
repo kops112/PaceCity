@@ -72,7 +72,7 @@ for(let i=-GRID;i<=GRID;i++){
 const treeMat=mat(0x315d43),trunkMat=mat(0x594638),lampMat=new THREE.MeshStandardMaterial({color:0xffe1a1,emissive:0xffc66b,emissiveIntensity:1.3});
 // Repeated city details are batched into instanced meshes to reduce draw calls.
 const treeTrunkGeo=new THREE.CylinderGeometry(.35,.5,4,7),treeCrownGeo=new THREE.IcosahedronGeometry(3.1,mobileProfile?0:1);
-const treeTrunkMatrices=[],treeCrownMatrices=[],windowMatrices=[];
+const treeTrunkMatrices=[],treeCrownMatrices=[],windowMatrices=[],buildingColliders=[];
 const instanceDummy=new THREE.Object3D();
 const windowGeo=new THREE.BoxGeometry(1.65,2.1,.06);
 const windowMat=new THREE.MeshStandardMaterial({color:0x253d4b,metalness:.45,roughness:.28,emissive:0x172b38,emissiveIntensity:.22});
@@ -84,6 +84,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  const base=palette[Math.floor(Math.random()*palette.length)];
  const bmat=mat(base,.72,.12);
  const b=cube(city,boxGeo,bmat,cx,h/2,cz,w,h,d,!mobileProfile);
+ buildingColliders.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2});
  cube(city,boxGeo,mat(0x303c43),cx,h+.35,cz,w+0.8,.7,d+.8);
  // Store window transforms and upload them as one GPU-instanced batch after generation.
  const floors=Math.max(3,Math.floor(h/4.2)), cols=Math.max(3,Math.floor(w/4.5));
@@ -172,6 +173,17 @@ function toggleVehicle(){
  else say('차량 가까이에서 E 또는 ENTER를 누르세요');
 }
 function clampWorld(o){o.position.x=THREE.MathUtils.clamp(o.position.x,-LIMIT-35,LIMIT+35);o.position.z=THREE.MathUtils.clamp(o.position.z,-LIMIT-35,LIMIT+35)}
+function resolveBuildingCollision(o,radius){
+ let collided=false;
+ for(const b of buildingColliders){
+  const minX=b.minX-radius,maxX=b.maxX+radius,minZ=b.minZ-radius,maxZ=b.maxZ+radius;
+  if(o.position.x>minX&&o.position.x<maxX&&o.position.z>minZ&&o.position.z<maxZ){
+   const exits=[{d:o.position.x-minX,axis:'x',v:minX-.02},{d:maxX-o.position.x,axis:'x',v:maxX+.02},{d:o.position.z-minZ,axis:'z',v:minZ-.02},{d:maxZ-o.position.z,axis:'z',v:maxZ+.02}];
+   exits.sort((a,b)=>a.d-b.d);const e=exits[0];o.position[e.axis]=e.v;collided=true;
+  }
+ }
+ return collided;
+}
 const clockObj=new THREE.Clock();
 function update(dt){
  clock+=dt;const forward=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)),right=new THREE.Vector3(forward.z,0,-forward.x);
@@ -181,7 +193,7 @@ function update(dt){
   car.userData.speed=THREE.MathUtils.damp(car.userData.speed,throttle*(throttle<0?8:32),dt,throttle?1.7:2.3);
   if(keys.Space)car.userData.speed=THREE.MathUtils.damp(car.userData.speed,0,dt,7);
   car.rotation.y-=steer*dt*Math.min(1.5,Math.abs(car.userData.speed)*.055)*Math.sign(car.userData.speed||1);
-  car.position.add(new THREE.Vector3(Math.sin(car.rotation.y),0,Math.cos(car.rotation.y)).multiplyScalar(car.userData.speed*dt));clampWorld(car);
+  car.position.add(new THREE.Vector3(Math.sin(car.rotation.y),0,Math.cos(car.rotation.y)).multiplyScalar(car.userData.speed*dt));if(resolveBuildingCollision(car,1.15))car.userData.speed=0;clampWorld(car);
   car.userData.wheels.forEach(w=>w.rotation.x+=car.userData.speed*dt*2.2);
   $('speed').innerHTML=String(Math.round(Math.abs(car.userData.speed)*3.6)).padStart(3,'0')+'<small>KM/H</small>';
   player.position.copy(car.position);
@@ -192,7 +204,7 @@ function update(dt){
   const sprint=keys.ShiftLeft||keys.ShiftRight||runTouch,speed=sprint?10:5.4;
   if(moving){const move=new THREE.Vector3(ix,0,iz).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),camYaw);velocity.x=move.x*speed;velocity.z=move.z*speed;heading=Math.atan2(move.x,move.z);player.rotation.y=heading}
   else{velocity.x=THREE.MathUtils.damp(velocity.x,0,dt,9);velocity.z=THREE.MathUtils.damp(velocity.z,0,dt,9)}
-  player.position.x+=velocity.x*dt;player.position.z+=velocity.z*dt;clampWorld(player);
+  player.position.x+=velocity.x*dt;player.position.z+=velocity.z*dt;resolveBuildingCollision(player,.55);clampWorld(player);
   torso.position.y=1.35+(moving?Math.sin(clock*13)*.035:0);
   legs.forEach((l,i)=>{l.rotation.x=moving?Math.sin(clock*13+i*Math.PI)*.55:0});
   arms.forEach((a,i)=>{a.rotation.x=moving?Math.sin(clock*13+i*Math.PI+Math.PI)*.4:0});
