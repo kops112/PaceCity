@@ -257,6 +257,38 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
 }
 function addStreetInstances(geometry,material,matrices){const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
 addStreetInstances(streetPoleGeo,streetMetalMat,streetPoleMatrices);addStreetInstances(streetArmGeo,streetMetalMat,streetArmMatrices);addStreetInstances(streetBulbGeo,lampMat,streetBulbMatrices);
+// Transit stops and public seating. All repeated parts are instanced for mobile draw-call efficiency.
+const furnitureDark=mat(0x26343b,.48,.68),furnitureMetal=mat(0x53636a,.42,.72),benchWood=mat(0x80664b,.12,.68);
+const shelterGlass=new THREE.MeshStandardMaterial({color:0x8ab9bd,metalness:.28,roughness:.2,transparent:true,opacity:.48});
+const shelterRoofGeo=new THREE.BoxGeometry(1,1,1),shelterPanelGeo=new THREE.BoxGeometry(1,1,1),benchGeo=new THREE.BoxGeometry(1,1,1);
+const shelterRoof=[],shelterBack=[],shelterSide=[],shelterPosts=[],stopPoles=[],stopBoards=[],benchSeats=[],benchBacks=[],benchLegs=[];
+function furnitureMatrix(list,x,y,z,sx,sy,sz,ry=0){instanceDummy.position.set(x,y,z);instanceDummy.rotation.set(0,ry,0);instanceDummy.scale.set(sx,sy,sz);instanceDummy.updateMatrix();list.push(instanceDummy.matrix.clone())}
+for(let i=-GRID;i<=GRID;i+=3)for(let j=-GRID;j<GRID;j+=3){
+ const x=(j+.5)*ROAD_SPACING,z=i*ROAD_SPACING+11.7;
+ // Open-sided shelter with a roof, glazed rear wall and slim supports.
+ furnitureMatrix(shelterRoof,x,3.25,z,12,.28,3.2);
+ furnitureMatrix(shelterBack,x,1.75,z-1.48,11.7,2.7,.12);
+ for(const side of [-1,1])furnitureMatrix(shelterSide,x+side*5.85,1.75,z, .12,2.7,3);
+ for(const side of [-1,1])furnitureMatrix(shelterPosts,x+side*5.8,1.55,z+1.42,.16,3.1,.16);
+ furnitureMatrix(stopPoles,x+7.7,1.65,z+1.6,.13,3.3,.13);
+ furnitureMatrix(stopBoards,x+7.7,3.35,z+1.6,1.05,1.15,.18);
+}
+for(let i=-GRID;i<=GRID;i+=2)for(let j=-GRID;j<=GRID;j+=2){
+ if((i+j)%2!==0)continue;
+ const x=(j+.5)*ROAD_SPACING,z=i*ROAD_SPACING+11.2;
+ furnitureMatrix(benchSeats,x, .72,z,3.2,.18,.72);
+ furnitureMatrix(benchBacks,x,1.28,z-.31,3.2,.82,.16);
+ for(const side of [-1,1])furnitureMatrix(benchLegs,x+side*1.25,.36,z, .16,.72,.62);
+}
+addStreetInstances(shelterRoofGeo,furnitureDark,shelterRoof);
+addStreetInstances(shelterPanelGeo,shelterGlass,shelterBack);
+addStreetInstances(shelterPanelGeo,shelterGlass,shelterSide);
+addStreetInstances(shelterPanelGeo,furnitureMetal,shelterPosts);
+addStreetInstances(streetPoleGeo,furnitureMetal,stopPoles);
+addStreetInstances(shelterPanelGeo,furnitureDark,stopBoards);
+addStreetInstances(benchGeo,benchWood,benchSeats);
+addStreetInstances(benchGeo,benchWood,benchBacks);
+addStreetInstances(benchGeo,furnitureMetal,benchLegs);
 // player rig
 const player=new THREE.Group();scene.add(player);
 const skin=mat(0xd1a17e), jacket=mat(0x243d4c), pants=mat(0x202832), shoes=mat(0x111820);
