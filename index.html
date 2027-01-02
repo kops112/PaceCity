@@ -688,10 +688,10 @@ const pedLegs=new THREE.InstancedMesh(pedestrianLegGeo,pedestrianLegMat,pedestri
 [pedBodies,pedHeads,pedArms,pedLegs].forEach(m=>{m.frustumCulled=false;m.castShadow=false;scene.add(m)});
 const detailedPedestrianLimit=lowEndProfile?2:(mobileProfile?3:5);
 const pedestrianAssetPaths=[
- '/assets/characters/quaternius_male_casual.gltf',
- '/assets/characters/quaternius_male_hoodie.gltf',
- '/assets/characters/quaternius_female_casual.gltf',
- '/assets/characters/quaternius_female_formal.gltf'
+ 'assets/characters/quaternius_male_casual.gltf',
+ 'assets/characters/quaternius_male_hoodie.gltf',
+ 'assets/characters/quaternius_female_casual.gltf',
+ 'assets/characters/quaternius_female_formal.gltf'
 ];
 const pedestrianSkinPalette=[0xf3c9a8,0xdba77f,0xc58b65,0xa96f4e,0x805039,0x59382c];
 const pedestrianHairPalette=[0x211b19,0x493126,0x77533b,0xc4a16a,0x9b4f32,0x92908b];
