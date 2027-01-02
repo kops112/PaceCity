@@ -37,23 +37,24 @@
 <script type="module">
 import * as THREE from 'three';
 const $=id=>document.getElementById(id), game=$('game');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x8aa7ba);scene.fog=new THREE.FogExp2(0x8aa7ba,.00082);
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,2400);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8aa7ba);scene.fog=new THREE.FogExp2(0x8aa7ba,.00055);
 const mobileProfile=matchMedia('(pointer:coarse)').matches||innerWidth<900;
 const lowEndProfile=mobileProfile&&((navigator.hardwareConcurrency||4)<=6||(navigator.deviceMemory||4)<=4);
+const highEndProfile=mobileProfile&&(navigator.hardwareConcurrency||4)>=8&&(navigator.deviceMemory||4)>=6;
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,3600);
 const renderer=new THREE.WebGLRenderer({antialias:!mobileProfile,powerPreference:'high-performance',alpha:false,stencil:false,depth:true});
-const maxPixelRatio=lowEndProfile?1.0:(mobileProfile?1.2:1.7);
+const maxPixelRatio=lowEndProfile?1.0:(mobileProfile?(highEndProfile?1.45:1.2):1.7);
 renderer.setPixelRatio(Math.min(devicePixelRatio,maxPixelRatio));renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=!mobileProfile;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;game.appendChild(renderer.domElement);
+renderer.shadowMap.enabled=!mobileProfile||highEndProfile;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;game.appendChild(renderer.domElement);
 const hemi=new THREE.HemisphereLight(0xd9edff,0x40515b,2.0);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe1bd,3.0);sun.position.set(-240,330,180);sun.castShadow=true;sun.shadow.mapSize.set(mobileProfile?512:1024,mobileProfile?512:1024);sun.shadow.camera.left=-380;sun.shadow.camera.right=380;sun.shadow.camera.top=380;sun.shadow.camera.bottom=-380;sun.shadow.bias=-.00018;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe1bd,3.0);sun.position.set(-240,330,180);sun.castShadow=renderer.shadowMap.enabled;const shadowSize=highEndProfile?768:(mobileProfile?512:1024);sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.camera.left=-380;sun.shadow.camera.right=380;sun.shadow.camera.top=380;sun.shadow.camera.bottom=-380;sun.shadow.bias=-.00018;scene.add(sun);
 const mat=(color,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
 const groundMat=mat(0x53645c),roadMat=mat(0x252d33,.96),sideMat=mat(0x92999a),lineMat=mat(0xe8dfc8),glassMat=new THREE.MeshStandardMaterial({color:0x182b3a,metalness:.55,roughness:.2}),waterMat=new THREE.MeshStandardMaterial({color:0x1e607a,metalness:.45,roughness:.23});
-const plane=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800),groundMat);plane.rotation.x=-Math.PI/2;plane.position.y=-.12;plane.receiveShadow=true;scene.add(plane);
-const ocean=new THREE.Mesh(new THREE.PlaneGeometry(3600,3600),waterMat);ocean.rotation.x=-Math.PI/2;ocean.position.set(0,-.3,0);scene.add(ocean);
-// Waterfront city: roads and blocks on a large navigable grid.
+const BLOCK=92, ROAD=18, GRID=9, LIMIT=GRID*(BLOCK+ROAD);
+const plane=new THREE.Mesh(new THREE.PlaneGeometry(2*LIMIT+500,2*LIMIT+500),groundMat);plane.rotation.x=-Math.PI/2;plane.position.y=-.12;plane.receiveShadow=true;scene.add(plane);
+const ocean=new THREE.Mesh(new THREE.PlaneGeometry(2*LIMIT+1800,2*LIMIT+1800),waterMat);ocean.rotation.x=-Math.PI/2;ocean.position.set(0,-.3,0);scene.add(ocean);
+// Waterfront city: expanded 19 x 19 district grid, with room for future streaming.
 const city=new THREE.Group();scene.add(city);
-const BLOCK=92, ROAD=18, GRID=7, LIMIT=GRID*(BLOCK+ROAD);
 const boxGeo=new THREE.BoxGeometry(1,1,1);
 function cube(parent,geo,material,x,y,z,sx,sy,sz,shadow=false){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o}
 cube(city,new THREE.BoxGeometry(2*LIMIT+300,.8,2*LIMIT+300),groundMat,0,-.55,0,1,1,1);
@@ -73,6 +74,7 @@ const treeMat=mat(0x315d43),trunkMat=mat(0x594638),lampMat=new THREE.MeshStandar
 // Repeated city details are batched into instanced meshes to reduce draw calls.
 const treeTrunkGeo=new THREE.CylinderGeometry(.35,.5,4,7),treeCrownGeo=new THREE.IcosahedronGeometry(3.1,mobileProfile?0:1);
 const treeTrunkMatrices=[],treeCrownMatrices=[],windowMatrices=[],buildingColliders=[];
+const collisionBuckets=new Map();
 const instanceDummy=new THREE.Object3D();
 const windowGeo=new THREE.BoxGeometry(1.65,2.1,.06);
 const windowMat=new THREE.MeshStandardMaterial({color:0x253d4b,metalness:.45,roughness:.28,emissive:0x172b38,emissiveIntensity:.22});
@@ -84,7 +86,8 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  const base=palette[Math.floor(Math.random()*palette.length)];
  const bmat=mat(base,.72,.12);
  const b=cube(city,boxGeo,bmat,cx,h/2,cz,w,h,d,!mobileProfile);
- buildingColliders.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2});
+ const collider={minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2};buildingColliders.push(collider);
+ const cellKey=i+','+j;if(!collisionBuckets.has(cellKey))collisionBuckets.set(cellKey,[]);collisionBuckets.get(cellKey).push(collider);
  cube(city,boxGeo,mat(0x303c43),cx,h+.35,cz,w+0.8,.7,d+.8);
  // Store window transforms and upload them as one GPU-instanced batch after generation.
  const floors=Math.max(3,Math.floor(h/4.2)), cols=Math.max(3,Math.floor(w/4.5));
@@ -174,8 +177,8 @@ function toggleVehicle(){
 }
 function clampWorld(o){o.position.x=THREE.MathUtils.clamp(o.position.x,-LIMIT-35,LIMIT+35);o.position.z=THREE.MathUtils.clamp(o.position.z,-LIMIT-35,LIMIT+35)}
 function resolveBuildingCollision(o,radius){
- let collided=false;
- for(const b of buildingColliders){
+ let collided=false;const cellX=Math.floor(o.position.x/(BLOCK+ROAD)),cellZ=Math.floor(o.position.z/(BLOCK+ROAD));
+ for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const b of (collisionBuckets.get((cellX+dx)+','+(cellZ+dz))||[])){
   const minX=b.minX-radius,maxX=b.maxX+radius,minZ=b.minZ-radius,maxZ=b.maxZ+radius;
   if(o.position.x>minX&&o.position.x<maxX&&o.position.z>minZ&&o.position.z<maxZ){
    const exits=[{d:o.position.x-minX,axis:'x',v:minX-.02},{d:maxX-o.position.x,axis:'x',v:maxX+.02},{d:o.position.z-minZ,axis:'z',v:minZ-.02},{d:maxZ-o.position.z,axis:'z',v:maxZ+.02}];
@@ -223,12 +226,13 @@ function update(dt){
 }
 function drawMap(p){
  const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,264,264);ctx.fillStyle='#0b1c29';ctx.fillRect(0,0,264,264);
- const scale=264/(BLOCK+ROAD)*.72;
- ctx.save();ctx.translate(132-p.x*scale,132-p.z*scale);
+ const scale=248/(2*LIMIT+ROAD*2);
+ ctx.save();ctx.translate(132,132);
+ ctx.fillStyle='#17384a';ctx.fillRect(-124,-124,248,248);
  ctx.fillStyle='#303b43';
- for(let i=-GRID;i<=GRID;i++){const v=i*(BLOCK+ROAD)*scale;ctx.fillRect(-1800,v-ROAD*scale/2,3600,ROAD*scale);ctx.fillRect(v-ROAD*scale/2,-1800,ROAD*scale,3600)}
- ctx.fillStyle='#536b62';for(let i=-GRID;i<GRID;i++)for(let j=-GRID;j<GRID;j++)ctx.fillRect((i+.5)*(BLOCK+ROAD)*scale-24,(j+.5)*(BLOCK+ROAD)*scale-24,48,48);
- ctx.fillStyle='#5ee6c4';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d5fff5';ctx.lineWidth=2;ctx.stroke();
+ for(let i=-GRID;i<=GRID;i++){const v=i*(BLOCK+ROAD)*scale;ctx.fillRect(-124,v-ROAD*scale/2,248,ROAD*scale);ctx.fillRect(v-ROAD*scale/2,-124,ROAD*scale,248)}
+ ctx.fillStyle='#536b62';for(let i=-GRID;i<GRID;i++)for(let j=-GRID;j<GRID;j++)ctx.fillRect((i+.5)*(BLOCK+ROAD)*scale-BLOCK*scale/2,(j+.5)*(BLOCK+ROAD)*scale-BLOCK*scale/2,BLOCK*scale,BLOCK*scale);
+ ctx.fillStyle='#5ee6c4';ctx.beginPath();ctx.arc(p.x*scale,p.z*scale,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d5fff5';ctx.lineWidth=1.5;ctx.stroke();
  ctx.restore();
 }
 $('loading').style.display='none';$('hud').style.display='block';$('progress').style.width='100%';
