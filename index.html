@@ -154,6 +154,7 @@ function makeCar(color=0x2e9b91){
 }
 const car=makeCar();car.position.set(6,0,8);scene.add(car);
 // Signalized major intersections: a few dozen instanced fixtures, not hundreds of unique meshes.
+const ROAD_SPACING=BLOCK+ROAD;
 const trafficSignals=[],trafficSignalLookup=new Map(),signalDummy=new THREE.Object3D();
 for(let ix=-GRID;ix<=GRID;ix+=3)for(let iz=-GRID;iz<=GRID;iz+=3){
  const signal={ix,iz,x:ix*ROAD_SPACING,z:iz*ROAD_SPACING,offset:Math.random()*20,verticalGreen:true,horizontalGreen:false};
@@ -203,7 +204,6 @@ function updateTrafficSignals(dt){
  verticalSignalLamps.instanceColor.needsUpdate=true;horizontalSignalLamps.instanceColor.needsUpdate=true;
 }
 const traffic=[];
-const ROAD_SPACING=BLOCK+ROAD;
 const trafficCount=lowEndProfile?8:(mobileProfile?14:22);
 const trafficColors=[0xc0c4c2,0x355e8b,0xb6a17a,0x333a44,0x9b5144,0x5c8c75];
 function trafficRotation(axis,dir){return axis==='z'?(dir>0?0:Math.PI):(dir>0?Math.PI/2:-Math.PI/2)}
