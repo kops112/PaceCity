@@ -40,11 +40,14 @@ jobs:
           curl -fL --retry 3 "$BASE/Ultimate%20Modular%20Women%20-%20April%202022/Individual%20Characters/glTF/Casual.gltf" -o public/assets/characters/quaternius_female_casual.gltf
           curl -fL --retry 3 "$BASE/Ultimate%20Modular%20Women%20-%20April%202022/Individual%20Characters/glTF/Formal.gltf" -o public/assets/characters/quaternius_female_formal.gltf
       - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Cache detailed MakeHuman citizens
         uses: actions/cache@v4
         with:
           path: .cache/ara-citizens
-          key: pacecity-ara-citizens-3d78dcad-\${{ hashFiles('scripts/generate-citizens.mjs') }}
+          key: pacecity-ara-citizens-3d78dcad-${{ hashFiles('scripts/generate-citizens.mjs') }}
       - name: Generate detailed CC0 MakeHuman citizens
         shell: bash
         run: |
@@ -65,11 +68,8 @@ jobs:
           mkdir -p public/assets/characters
           cp .cache/ara-citizens/*.glb public/assets/characters/
           for n in 01 02 03 04 05; do
-            test -s "public/assets/characters/pacecity_citizen_\${n}.glb"
+            test -s "public/assets/characters/pacecity_citizen_${n}.glb"
           done
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
