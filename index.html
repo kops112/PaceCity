@@ -155,7 +155,7 @@ const treeTrunkGeo=new THREE.CylinderGeometry(.35,.5,4,7),treeCrownGeo=new THREE
 const buildingColliders=[];
 // Large spatial chunks allow the camera frustum to skip whole city sections.
 const renderChunks=new Map();
-function getRenderChunk(i,j){const gx=Math.floor((i+GRID)/10),gz=Math.floor((j+GRID)/10),key=gx+','+gz,startX=gx*10-GRID,startZ=gz*10-GRID,countX=Math.min(10,GRID*2+1-gx*10),countZ=Math.min(10,GRID*2+1-gz*10),spacing=BLOCK+ROAD;if(!renderChunks.has(key))renderChunks.set(key,{centerX:(startX+countX/2)*spacing,centerZ:(startZ+countZ/2)*spacing,buildings:Array.from({length:6},()=>[]),roofs:[],windows:[],facadePillars:[],facadeBands:[],roofRims:[],trunks:[],crowns:[],lodMeshes:[]});return renderChunks.get(key)}
+function getRenderChunk(i,j){const gx=Math.floor((i+GRID)/10),gz=Math.floor((j+GRID)/10),key=gx+','+gz,startX=gx*10-GRID,startZ=gz*10-GRID,countX=Math.min(10,GRID*2+1-gx*10),countZ=Math.min(10,GRID*2+1-gz*10),spacing=BLOCK+ROAD;if(!renderChunks.has(key))renderChunks.set(key,{centerX:(startX+countX/2)*spacing,centerZ:(startZ+countZ/2)*spacing,buildings:Array.from({length:6},()=>[]),roofs:[],windows:[],facadePillars:[],facadeBands:[],roofRims:[],balconies:[],roofPenthouses:[],roofTanks:[],roofSpines:[],trunks:[],crowns:[],lodMeshes:[]});return renderChunks.get(key)}
 const collisionBuckets=new Map();
 const storefronts=[],storefrontSignMatrices=[];
 const shopNames=['HARBOR CAFE','CITY MARKET','NORTHSIDE COFFEE','METRO STORE','GREEN CORNER','PACE DINER'];
@@ -173,9 +173,35 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   const w=39+Math.random()*2.5,d=39+Math.random()*2.5;
   const h=mobileProfile?22+Math.random()*76:22+Math.random()*112;
   const paletteIndex=Math.floor(Math.random()*palette.length);
-  instanceDummy.position.set(cx,h/2,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w,h,d);instanceDummy.updateMatrix();
-  renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+  // Five architectural silhouettes: slab, stepped tower, podium tower, narrow high-rise and broad mid-rise.
+  const archetype=Math.random();
+  if(archetype<.24){
+   instanceDummy.position.set(cx,h*.34,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w,h*.68,d);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+   instanceDummy.position.set(cx,h*.83,cz);instanceDummy.scale.set(w*.72,h*.34,d*.72);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+  }else if(archetype<.46){
+   instanceDummy.position.set(cx,h*.12,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w,h*.24,d);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+   instanceDummy.position.set(cx,h*.61,cz);instanceDummy.scale.set(w*.72,h*.76,d*.72);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+  }else if(archetype<.64){
+   instanceDummy.position.set(cx,h/2,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w*.72,h,d*.78);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+  }else{
+   instanceDummy.position.set(cx,h/2,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w,h,d);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+  }
   instanceDummy.position.set(cx,h+.28,cz);instanceDummy.scale.set(w+1,.56,d+1);instanceDummy.updateMatrix();renderChunk.roofs.push(instanceDummy.matrix.clone());
+  // Varied roof silhouettes: mechanical penthouses, water tanks and antenna crowns.
+  const roofType=Math.random();
+  if(roofType<.34){
+   instanceDummy.position.set(cx,h+1.45,cz);instanceDummy.scale.set(w*.34,2.35,d*.34);instanceDummy.updateMatrix();renderChunk.roofPenthouses.push(instanceDummy.matrix.clone());
+  }else if(roofType<.67){
+   instanceDummy.position.set(cx+w*.22,h+1.65,cz-d*.18);instanceDummy.scale.set(1.0,1,1);instanceDummy.updateMatrix();renderChunk.roofTanks.push(instanceDummy.matrix.clone());
+  }else{
+   instanceDummy.position.set(cx,h+3.1,cz);instanceDummy.scale.set(.28,5.8,.28);instanceDummy.updateMatrix();renderChunk.roofSpines.push(instanceDummy.matrix.clone());
+  }
+  // Selective balconies add depth to residential facades without per-building draw calls.
+  if(archetype>.46&&archetype<.82){
+   for(let floor=2;floor<Math.floor(h/4.1);floor+=3){
+    instanceDummy.position.set(cx,2.25+floor*4.05,cz+d/2+.42);instanceDummy.scale.set(w*.48,.18,.92);instanceDummy.updateMatrix();renderChunk.balconies.push(instanceDummy.matrix.clone());
+   }
+  }
   // Architectural facade depth: corner pilasters and a raised roof parapet.
   for(const sx of [-1,1])for(const sz of [-1,1]){
    instanceDummy.position.set(cx+sx*(w/2-.55),h/2,cz+sz*(d/2-.55));instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(.72,h,.72);instanceDummy.updateMatrix();renderChunk.facadePillars.push(instanceDummy.matrix.clone());
@@ -240,6 +266,10 @@ for(const chunk of renderChunks.values()){
  if(chunk.roofs.length){const mesh=new THREE.InstancedMesh(boxGeo,roofMat,chunk.roofs.length);chunk.roofs.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
  if(chunk.facadePillars.length){const pillarMat=mat(0xb4b9b4,.12,.78),mesh=new THREE.InstancedMesh(boxGeo,pillarMat,chunk.facadePillars.length);chunk.facadePillars.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
  if(chunk.roofRims.length){const rimMat=mat(0x56636a,.18,.82),mesh=new THREE.InstancedMesh(boxGeo,rimMat,chunk.roofRims.length);chunk.roofRims.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.roofPenthouses.length){const penthouseMat=mat(0x68757a,.58,.28),mesh=new THREE.InstancedMesh(boxGeo,penthouseMat,chunk.roofPenthouses.length);chunk.roofPenthouses.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.roofTanks.length){const tankGeo=new THREE.CylinderGeometry(.72,.72,2.1,10),tankMat=mat(0x9da8a8,.34,.58),mesh=new THREE.InstancedMesh(tankGeo,tankMat,chunk.roofTanks.length);chunk.roofTanks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.roofSpines.length){const spineMat=mat(0x394950,.28,.72),mesh=new THREE.InstancedMesh(boxGeo,spineMat,chunk.roofSpines.length);chunk.roofSpines.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.balconies.length){const balconyMat=mat(0x66777c,.24,.62),mesh=new THREE.InstancedMesh(boxGeo,balconyMat,chunk.balconies.length);chunk.balconies.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
  if(chunk.facadeBands.length){const bandMat=mat(0x65747a,.34,.52),mesh=new THREE.InstancedMesh(boxGeo,bandMat,chunk.facadeBands.length);chunk.facadeBands.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
  if(chunk.windows.length){const mesh=new THREE.InstancedMesh(windowGeo,windowMat,chunk.windows.length);chunk.windows.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:760})}
  if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
