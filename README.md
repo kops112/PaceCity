@@ -28,14 +28,21 @@ Install Node.js 22+, then run `npm install`, `npm run dev`. The production web b
 - Drivable player car with acceleration, steering and braking
 - Ambient traffic vehicles
 - Responsive HUD, minimap, district label and mobile touch controls
+- Mobile graphics preset: reduced pixel ratio, disabled real-time shadows on touch devices, lower-detail tree geometry and reduced ambient traffic on low-end phones
+- Instanced building windows and vegetation to reduce repeated-mesh draw calls
 
 ## Roadmap
 This is the first playable foundation, not a finished AAA production. Next milestones: collision and navigation, richer pedestrian/traffic AI, mission and interaction systems, police response, interiors and shops, improved vehicle physics, audio, optimized art assets, save/load and mobile packaging. Production-grade realism requires authored or licensed 3D assets, animation, sound, QA and performance profiling on target devices.
 
 ## Technical notes
-- No build step required.
-- Uses Three.js 0.160.0 via browser ES modules.
-- WebGL support and internet access are required.
+- Vite bundles Three.js locally; use `npm run build` for the production bundle.
+- Uses Three.js 0.160.0 and Capacitor 8.
+- The core game runtime is bundled locally; WebGL support is required.
+- Mobile performance settings are applied at startup based on touch input, viewport size, CPU cores and device memory hints.
+
+## Mobile performance targets
+
+The mobile preset prioritizes stable frame pacing over desktop-only effects. Touch devices use a capped render pixel ratio, disable real-time shadow maps, use lower-detail tree geometry, and reduce ambient traffic on lower-memory / lower-core devices. Repeated windows and vegetation use `InstancedMesh` batches. These are implementation safeguards, not measured FPS guarantees; final profiling still needs to be done on physical Android devices across low-, mid- and high-tier hardware.
 
 ## Android APK
 
