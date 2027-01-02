@@ -60,3 +60,8 @@ The generated Android app is locked to landscape orientation. Build locally afte
 ## Free asset policy
 
 See [assets/README.md](assets/README.md) and [assets/asset-manifest.json](assets/asset-manifest.json). Selected sources include Kenney CC0 city kits and Poly Haven CC0 PBR assets. Asset packs are tracked as selected but not yet imported; only mark assets integrated after their optimized files are committed and verified in the running game.
+
+
+## Live game updates
+
+The Android shell loads the live game from GitHub Pages at `https://kops112.github.io/PaceCity/`. The Pages workflow rebuilds and deploys the web game after changes to the game source. The app checks a no-cache build version when it opens or returns to the foreground and reloads when a newer game build is available. This updates the web game without reinstalling the APK; native Android-shell changes still require a new APK. An internet connection is required for the live game. Enable GitHub Pages once in repository Settings → Pages → Build and deployment → Source: GitHub Actions.
