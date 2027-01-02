@@ -39,10 +39,14 @@ import * as THREE from 'three';
 const $=id=>document.getElementById(id), game=$('game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8aa7ba);scene.fog=new THREE.FogExp2(0x8aa7ba,.00082);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,2400);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;game.appendChild(renderer.domElement);
+const mobileProfile=matchMedia('(pointer:coarse)').matches||innerWidth<900;
+const lowEndProfile=mobileProfile&&((navigator.hardwareConcurrency||4)<=6||(navigator.deviceMemory||4)<=4);
+const renderer=new THREE.WebGLRenderer({antialias:!mobileProfile,powerPreference:'high-performance',alpha:false,stencil:false,depth:true});
+const maxPixelRatio=lowEndProfile?1.0:(mobileProfile?1.2:1.7);
+renderer.setPixelRatio(Math.min(devicePixelRatio,maxPixelRatio));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=!mobileProfile;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;game.appendChild(renderer.domElement);
 const hemi=new THREE.HemisphereLight(0xd9edff,0x40515b,2.0);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe1bd,3.0);sun.position.set(-240,330,180);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-380;sun.shadow.camera.right=380;sun.shadow.camera.top=380;sun.shadow.camera.bottom=-380;sun.shadow.bias=-.00018;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe1bd,3.0);sun.position.set(-240,330,180);sun.castShadow=true;sun.shadow.mapSize.set(mobileProfile?512:1024,mobileProfile?512:1024);sun.shadow.camera.left=-380;sun.shadow.camera.right=380;sun.shadow.camera.top=380;sun.shadow.camera.bottom=-380;sun.shadow.bias=-.00018;scene.add(sun);
 const mat=(color,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
 const groundMat=mat(0x53645c),roadMat=mat(0x252d33,.96),sideMat=mat(0x92999a),lineMat=mat(0xe8dfc8),glassMat=new THREE.MeshStandardMaterial({color:0x182b3a,metalness:.55,roughness:.2}),waterMat=new THREE.MeshStandardMaterial({color:0x1e607a,metalness:.45,roughness:.23});
 const plane=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800),groundMat);plane.rotation.x=-Math.PI/2;plane.position.y=-.12;plane.receiveShadow=true;scene.add(plane);
@@ -66,6 +70,12 @@ for(let i=-GRID;i<=GRID;i++){
 }
 // sidewalks, plazas, streetlights and planted trees
 const treeMat=mat(0x315d43),trunkMat=mat(0x594638),lampMat=new THREE.MeshStandardMaterial({color:0xffe1a1,emissive:0xffc66b,emissiveIntensity:1.3});
+// Repeated city details are batched into instanced meshes to reduce draw calls.
+const treeTrunkGeo=new THREE.CylinderGeometry(.35,.5,4,7),treeCrownGeo=new THREE.IcosahedronGeometry(3.1,mobileProfile?0:1);
+const treeTrunkMatrices=[],treeCrownMatrices=[],windowMatrices=[];
+const instanceDummy=new THREE.Object3D();
+const windowGeo=new THREE.BoxGeometry(1.65,2.1,.06);
+const windowMat=new THREE.MeshStandardMaterial({color:0x253d4b,metalness:.45,roughness:.28,emissive:0x172b38,emissiveIntensity:.22});
 for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  const cx=(i+.5)*(BLOCK+ROAD),cz=(j+.5)*(BLOCK+ROAD);
  // building footprint and landscaped verge
@@ -73,26 +83,30 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  const palette=[0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692];
  const base=palette[Math.floor(Math.random()*palette.length)];
  const bmat=mat(base,.72,.12);
- const b=cube(city,boxGeo,bmat,cx,h/2,cz,w,h,d,true);
- const roof=cube(city,boxGeo,mat(0x303c43),cx,h+.35,cz,w+0.8,.7,d+.8);
- // glass bands and windows on facing sides
+ const b=cube(city,boxGeo,bmat,cx,h/2,cz,w,h,d,!mobileProfile);
+ cube(city,boxGeo,mat(0x303c43),cx,h+.35,cz,w+0.8,.7,d+.8);
+ // Store window transforms and upload them as one GPU-instanced batch after generation.
  const floors=Math.max(3,Math.floor(h/4.2)), cols=Math.max(3,Math.floor(w/4.5));
  for(let f=0;f<floors;f++)for(let c=0;c<cols;c++){
   const wy=2.2+f*4.1;
   const wx=cx-w/2+2.4+c*(w-4.8)/Math.max(1,cols-1);
   const wz=cz+d/2+.012;
-  const win=new THREE.Mesh(new THREE.BoxGeometry(1.65,2.1,.06),new THREE.MeshStandardMaterial({color:0x253d4b,metalness:.45,roughness:.28,emissive:0x172b38,emissiveIntensity:.22}));
-  win.position.set(wx,wy,wz);city.add(win);
+  instanceDummy.position.set(wx,wy,wz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();
+  windowMatrices.push(instanceDummy.matrix.clone());
  }
  // storefront on a few buildings
  if(Math.random()<.22){const aw=w*.7;cube(city,boxGeo,mat(0x1b3440,.25,.5),cx,2.1,cz+d/2+.08,aw,3.5,.16);cube(city,boxGeo,mat(0x5ed6bd,.35,.2),cx,4.2,cz+d/2+.09,aw,.35,.18)}
  // corner trees
  for(const sx of [-1,1])for(const sz of [-1,1]){
   const tx=cx+sx*(w/2+7),tz=cz+sz*(d/2+7);
-  cube(city,new THREE.CylinderGeometry(.35,.5,4,7),trunkMat,tx,2,tz,.9,1,.9);
-  const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(3.1,1),treeMat);crown.position.set(tx,5.3,tz);crown.castShadow=true;city.add(crown);
+  instanceDummy.position.set(tx,2,tz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(.9,1,.9);instanceDummy.updateMatrix();treeTrunkMatrices.push(instanceDummy.matrix.clone());
+  instanceDummy.position.set(tx,5.3,tz);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();treeCrownMatrices.push(instanceDummy.matrix.clone());
  }
 }
+// Upload repeated building and vegetation geometry in a handful of draw calls.
+if(windowMatrices.length){const windows=new THREE.InstancedMesh(windowGeo,windowMat,windowMatrices.length);windowMatrices.forEach((m,i)=>windows.setMatrixAt(i,m));windows.instanceMatrix.needsUpdate=true;windows.frustumCulled=false;city.add(windows)}
+if(treeTrunkMatrices.length){const trunks=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,treeTrunkMatrices.length);treeTrunkMatrices.forEach((m,i)=>trunks.setMatrixAt(i,m));trunks.instanceMatrix.needsUpdate=true;city.add(trunks)}
+if(treeCrownMatrices.length){const crowns=new THREE.InstancedMesh(treeCrownGeo,treeMat,treeCrownMatrices.length);treeCrownMatrices.forEach((m,i)=>crowns.setMatrixAt(i,m));crowns.instanceMatrix.needsUpdate=true;city.add(crowns)}
 // waterfront promenade and piers
 for(let x=-LIMIT;x<=LIMIT;x+=120){cube(city,boxGeo,sideMat,x,.1,LIMIT+30,72,.35,12);}
 // lamps along streets
@@ -129,7 +143,7 @@ function makeCar(color=0x2e9b91){
 }
 const car=makeCar();car.position.set(6,0,8);scene.add(car);
 const traffic=[];
-for(let n=0;n<26;n++){
+for(let n=0;n<(lowEndProfile?10:(mobileProfile?16:26));n++){
  const c=makeCar([0xc0c4c2,0x355e8b,0xb6a17a,0x333a44,0x9b5144][n%5]);
  const row=Math.floor(Math.random()*GRID*2-GRID), lane=Math.random()<.5?-4:4;
  c.position.set(row*(BLOCK+ROAD)+lane,0,(Math.random()-.5)*LIMIT*1.7);
@@ -207,10 +221,14 @@ function drawMap(p){
 }
 $('loading').style.display='none';$('hud').style.display='block';$('progress').style.width='100%';
 say('PaceCity에 오신 것을 환영합니다');
-const isMobile=matchMedia('(pointer:coarse)').matches;
+const isMobile=mobileProfile;
 if(isMobile)$('hint').innerHTML='<b>왼쪽 패드</b> 이동 · <b>RUN</b> 달리기<br><b>ENTER</b> 차량 탑승 · <b>LOOK</b> 시점 조작';
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clockObj.getDelta(),.04);update(dt);renderer.render(scene,camera)}
 animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,maxPixelRatio))});
+// Prevent stuck touch actions when the browser cancels a pointer gesture.
+addEventListener('pointerup',()=>{runTouch=false;keys.Space=false});addEventListener('pointercancel',()=>{runTouch=false;keys.Space=false});
+// Stop rendering while the Android app is backgrounded.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)clockObj.getDelta()});
 </script>
 </body></html>
