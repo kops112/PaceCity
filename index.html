@@ -153,6 +153,55 @@ function makeCar(color=0x2e9b91){
  g.userData={wheels,speed:0,steer:0};return g;
 }
 const car=makeCar();car.position.set(6,0,8);scene.add(car);
+// Signalized major intersections: a few dozen instanced fixtures, not hundreds of unique meshes.
+const trafficSignals=[],trafficSignalLookup=new Map(),signalDummy=new THREE.Object3D();
+for(let ix=-GRID;ix<=GRID;ix+=3)for(let iz=-GRID;iz<=GRID;iz+=3){
+ const signal={ix,iz,x:ix*ROAD_SPACING,z:iz*ROAD_SPACING,offset:Math.random()*14,verticalGreen:true,horizontalGreen:false};
+ trafficSignals.push(signal);trafficSignalLookup.set(ix+','+iz,signal);
+}
+const signalPoleGeo=new THREE.CylinderGeometry(.12,.16,5.2,6),signalHousingGeo=new THREE.BoxGeometry(.8,1.8,.65),signalLampGeo=new THREE.SphereGeometry(.27,8,6);
+const signalPoleMat=mat(0x29343a,.45,.65),signalHousingMat=mat(0x101820,.55,.25);
+const signalLampMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:2.1,roughness:.25});
+const signalPoles=new THREE.InstancedMesh(signalPoleGeo,signalPoleMat,trafficSignals.length*2);
+const signalHousings=new THREE.InstancedMesh(signalHousingGeo,signalHousingMat,trafficSignals.length*2);
+const verticalSignalLamps=new THREE.InstancedMesh(signalLampGeo,signalLampMat,trafficSignals.length);
+const horizontalSignalLamps=new THREE.InstancedMesh(signalLampGeo,signalLampMat,trafficSignals.length);
+[signalPoles,signalHousings,verticalSignalLamps,horizontalSignalLamps].forEach(m=>{m.frustumCulled=false;city.add(m)});
+const crosswalkGeo=new THREE.BoxGeometry(ROAD,.025,.55);
+const crosswalks=new THREE.InstancedMesh(crosswalkGeo,lineMat,trafficSignals.length*24);
+crosswalks.frustumCulled=false;city.add(crosswalks);
+let signalPoleIndex=0,signalStripeIndex=0;
+for(let i=0;i<trafficSignals.length;i++){
+ const signal=trafficSignals[i];
+ for(const side of [-1,1]){
+  const px=signal.x+side*6,pz=signal.z+side*6;
+  signalDummy.position.set(px,2.6,pz);signalDummy.rotation.set(0,0,0);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();signalPoles.setMatrixAt(signalPoleIndex,signalDummy.matrix);
+  signalDummy.position.set(px,4.15,pz);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();signalHousings.setMatrixAt(signalPoleIndex,signalDummy.matrix);signalPoleIndex++;
+ }
+ signalDummy.position.set(signal.x+6,4.15,signal.z+6);signalDummy.rotation.set(0,0,0);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();verticalSignalLamps.setMatrixAt(i,signalDummy.matrix);
+ signalDummy.position.set(signal.x-6,4.15,signal.z-6);signalDummy.updateMatrix();horizontalSignalLamps.setMatrixAt(i,signalDummy.matrix);
+ verticalSignalLamps.setColorAt(i,new THREE.Color(0x39e6a4));horizontalSignalLamps.setColorAt(i,new THREE.Color(0xf0444f));
+ for(let side of [-1,1])for(let k=-2;k<=3;k++){
+  signalDummy.position.set(signal.x, .075, signal.z+side*10+k*.95);signalDummy.rotation.set(0,0,0);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();crosswalks.setMatrixAt(signalStripeIndex++,signalDummy.matrix);
+  signalDummy.position.set(signal.x+side*10+k*.95,.075,signal.z);signalDummy.rotation.set(0,Math.PI/2,0);signalDummy.updateMatrix();crosswalks.setMatrixAt(signalStripeIndex++,signalDummy.matrix);
+ }
+}
+[signalPoles,signalHousings,verticalSignalLamps,horizontalSignalLamps,crosswalks].forEach(m=>{m.instanceMatrix.needsUpdate=true});
+verticalSignalLamps.instanceColor.needsUpdate=true;horizontalSignalLamps.instanceColor.needsUpdate=true;
+let signalRefresh=0;
+function updateTrafficSignals(dt){
+ signalRefresh-=dt;if(signalRefresh>0)return;signalRefresh=.25;
+ const green=new THREE.Color(0x39e6a4),red=new THREE.Color(0xf0444f);
+ for(let i=0;i<trafficSignals.length;i++){
+  const s=trafficSignals[i],phase=(clock+s.offset)%14;
+  const vGreen=phase<6,hGreen=phase>=7;
+  if(s.verticalGreen!==vGreen||s.horizontalGreen!==hGreen){
+   s.verticalGreen=vGreen;s.horizontalGreen=hGreen;
+   verticalSignalLamps.setColorAt(i,vGreen?green:red);horizontalSignalLamps.setColorAt(i,hGreen?green:red);
+  }
+ }
+ verticalSignalLamps.instanceColor.needsUpdate=true;horizontalSignalLamps.instanceColor.needsUpdate=true;
+}
 const traffic=[];
 const ROAD_SPACING=BLOCK+ROAD;
 const trafficCount=lowEndProfile?8:(mobileProfile?14:22);
@@ -245,7 +294,10 @@ function updateTraffic(dt){
   }
   if(driving){const playerCoord=axis==='z'?car.position.z:car.position.x;const playerDelta=(playerCoord-coord)*dir;
    if(playerDelta>0&&playerDelta<gap&&Math.abs((axis==='z'?car.position.x:car.position.z)-(axis==='z'?t.position.x:t.position.z))<4){gap=playerDelta;leadSpeed=Math.max(0,Math.abs(car.userData.speed))}}
-  const targetSpeed=gap<13?Math.min(t.userData.cruiseSpeed,Math.max(0,leadSpeed+(gap-7)*.8)):t.userData.cruiseSpeed;
+  let targetSpeed=gap<13?Math.min(t.userData.cruiseSpeed,Math.max(0,leadSpeed+(gap-7)*.8)):t.userData.cruiseSpeed;
+  const crossIndex=Math.round(coord/ROAD_SPACING),signalX=axis==='z'?t.userData.roadIndex:crossIndex,signalZ=axis==='z'?crossIndex:t.userData.roadIndex;
+  const signal=trafficSignalLookup.get(signalX+','+signalZ),distanceToCrossing=(crossIndex*ROAD_SPACING-coord)*dir;
+  if(signal&&distanceToCrossing>3&&distanceToCrossing<18){const green=axis==='z'?signal.verticalGreen:signal.horizontalGreen;if(!green)targetSpeed=Math.min(targetSpeed,Math.max(0,(distanceToCrossing-4)*1.35))}
   t.userData.speed=THREE.MathUtils.damp(t.userData.speed,targetSpeed,dt,2.4);
   if(axis==='z')t.position.z+=dir*t.userData.speed*dt;else t.position.x+=dir*t.userData.speed*dt;
   t.userData.wheels.forEach(w=>w.rotation.x+=t.userData.speed*dt*2.2);
@@ -357,6 +409,7 @@ function update(dt){
   arms.forEach((a,i)=>{a.rotation.x=moving?Math.sin(clock*13+i*Math.PI+Math.PI)*.4:0});
   $('speed').innerHTML='---<small>ON FOOT</small>';
  }
+ updateTrafficSignals(dt);
  updateTraffic(dt);
  updatePedestrians(dt,insideStore?null:(driving?car.position:player.position));
  const target=driving?car.position:player.position;
