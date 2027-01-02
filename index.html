@@ -148,7 +148,7 @@ const waterNormalTexture=new THREE.CanvasTexture(waterNormalCanvas);waterNormalT
 const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:concreteTexture,normalMap:concretePBR.normalMap,roughnessMap:concretePBR.roughnessMap,normalScale:new THREE.Vector2(.42,.42),roughness:.98});
 const roadMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,normalMap:asphaltPBR.normalMap,roughnessMap:asphaltPBR.roughnessMap,normalScale:new THREE.Vector2(.58,.58),roughness:.96});
 const sideMat=mat(0x92999a),lineMat=mat(0xe8dfc8),glassMat=new THREE.MeshStandardMaterial({color:0x182b3a,metalness:.55,roughness:.2}),waterMat=new THREE.MeshStandardMaterial({color:0x1e607a,metalness:.24,roughness:.28,normalMap:waterNormalTexture,normalScale:new THREE.Vector2(.22,.22)});
-const BLOCK=92, ROAD=18, GRID=9, LIMIT=GRID*(BLOCK+ROAD);
+const BLOCK=92, ROAD=18, GRID=9, LIMIT=GRID*(BLOCK+ROAD), ROAD_SPACING=BLOCK+ROAD;
 const plane=new THREE.Mesh(new THREE.PlaneGeometry(2*LIMIT+500,2*LIMIT+500),groundMat);plane.rotation.x=-Math.PI/2;plane.position.y=-.12;plane.receiveShadow=true;scene.add(plane);
 const ocean=new THREE.Mesh(new THREE.PlaneGeometry(2*LIMIT+1800,2*LIMIT+1800),waterMat);ocean.rotation.x=-Math.PI/2;ocean.position.set(0,-.3,0);scene.add(ocean);
 // Waterfront city: expanded 19 x 19 district grid, with room for future streaming.
@@ -447,7 +447,7 @@ addStreetInstances(streetPoleGeo,streetMetalMat,streetPoleMatrices);addStreetIns
 const furnitureDark=mat(0x26343b,.48,.68),furnitureMetal=mat(0x53636a,.42,.72),benchWood=mat(0x80664b,.12,.68);
 const shelterGlass=new THREE.MeshStandardMaterial({color:0x8ab9bd,metalness:.28,roughness:.2,transparent:true,opacity:.48});
 const shelterRoofGeo=new THREE.BoxGeometry(1,1,1),shelterPanelGeo=new THREE.BoxGeometry(1,1,1),benchGeo=new THREE.BoxGeometry(1,1,1),stopPoleGeo=new THREE.CylinderGeometry(.5,.5,1,7);
-const shelterRoof=[],shelterBack=[],shelterSide=[],shelterPosts=[],stopPoles=[],stopBoards=[],benchSeats=[],benchBacks=[],benchLegs=[];
+const shelterRoof=[],shelterBack=[],shelterSide=[],shelterPosts=[],stopPoles=[],stopBoards=[],routeDisplays=[],routeDisplayAccents=[],stopPads=[],tactileTiles=[],benchSeats=[],benchBacks=[],benchLegs=[];
 function furnitureMatrix(list,x,y,z,sx,sy,sz,ry=0){instanceDummy.position.set(x,y,z);instanceDummy.rotation.set(0,ry,0);instanceDummy.scale.set(sx,sy,sz);instanceDummy.updateMatrix();list.push(instanceDummy.matrix.clone())}
 for(let i=-GRID;i<=GRID;i+=3)for(let j=-GRID;j<GRID;j+=3){
  const x=(j+.5)*ROAD_SPACING,z=i*ROAD_SPACING+11.7;
@@ -458,6 +458,11 @@ for(let i=-GRID;i<=GRID;i+=3)for(let j=-GRID;j<GRID;j+=3){
  for(const side of [-1,1])furnitureMatrix(shelterPosts,x+side*5.8,1.55,z+1.42,.16,3.1,.16);
  furnitureMatrix(stopPoles,x+7.7,1.65,z+1.6,.13,3.3,.13);
  furnitureMatrix(stopBoards,x+7.7,3.35,z+1.6,1.05,1.15,.18);
+ // Route information panel, illuminated header and a clear pedestrian waiting pad.
+ furnitureMatrix(routeDisplays,x+7.7,3.38,z+1.705,.78,.68,.035);
+ furnitureMatrix(routeDisplayAccents,x+7.7,3.83,z+1.73,.82,.07,.045);
+ furnitureMatrix(stopPads,x, .16,z+3.25,10.8,.12,2.25);
+ for(let tile=-3;tile<=3;tile++)furnitureMatrix(tactileTiles,x+tile*.42,.235,z+4.12,.16,.035,.58);
 }
 for(let i=-GRID;i<=GRID;i+=2)for(let j=-GRID;j<=GRID;j+=2){
  if((i+j)%2!==0)continue;
@@ -472,6 +477,10 @@ addStreetInstances(shelterPanelGeo,shelterGlass,shelterSide);
 addStreetInstances(shelterPanelGeo,furnitureMetal,shelterPosts);
 addStreetInstances(stopPoleGeo,furnitureMetal,stopPoles);
 addStreetInstances(shelterPanelGeo,furnitureDark,stopBoards);
+addStreetInstances(shelterPanelGeo,new THREE.MeshStandardMaterial({color:0x163d48,emissive:0x0b6670,emissiveIntensity:.72,metalness:.18,roughness:.3}),routeDisplays);
+addStreetInstances(shelterPanelGeo,new THREE.MeshStandardMaterial({color:0x5ee6c4,emissive:0x35c9a9,emissiveIntensity:1.35,roughness:.3}),routeDisplayAccents);
+addStreetInstances(benchGeo,mat(0x737d7d,.9,.05),stopPads);
+addStreetInstances(benchGeo,mat(0xc4a96e,.82,.08),tactileTiles);
 addStreetInstances(benchGeo,benchWood,benchSeats);
 addStreetInstances(benchGeo,benchWood,benchBacks);
 addStreetInstances(benchGeo,furnitureMetal,benchLegs);
@@ -501,7 +510,6 @@ function makeCar(color=0x2e9b91){
 }
 const car=makeCar();car.position.set(6,0,8);scene.add(car);
 // Signalized major intersections: a few dozen instanced fixtures, not hundreds of unique meshes.
-const ROAD_SPACING=BLOCK+ROAD;
 const trafficSignals=[],trafficSignalLookup=new Map(),signalDummy=new THREE.Object3D();
 for(let ix=-GRID;ix<=GRID;ix+=3)for(let iz=-GRID;iz<=GRID;iz+=3){
  const signal={ix,iz,x:ix*ROAD_SPACING,z:iz*ROAD_SPACING,offset:Math.random()*20,verticalGreen:true,horizontalGreen:false};
