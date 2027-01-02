@@ -213,7 +213,7 @@ function getRenderChunk(i,j){
    mixed:[0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692],
    residential:[0x9a9b91,0xb4aa98,0x7d8985,0x8c999b,0xa49b8c,0x697b80]
   };
-  renderChunks.set(key,{centerX,centerZ,district,palette:palettes[district],buildings:Array.from({length:6},()=>[]),roofs:[],landmarkCrowns:[],landmarkBases:[],residentialPorches:[],residentialPosts:[],rooftopHVAC:[],rooftopSolar:[],windows:[],facadePillars:[],facadeBands:[],roofRims:[],balconies:[],roofPenthouses:[],roofTanks:[],roofSpines:[],trunks:[],crowns:[],lodMeshes:[]});
+  renderChunks.set(key,{centerX,centerZ,district,palette:palettes[district],buildings:Array.from({length:6},()=>[]),roofs:[],landmarkCrowns:[],landmarkBases:[],residentialPorches:[],residentialPosts:[],rooftopHVAC:[],rooftopSolar:[],facilityGlass:[],facilityCanopies:[],facilityColumns:[],facilitySteps:[],facilitySignage:[],windows:[],facadePillars:[],facadeBands:[],roofRims:[],balconies:[],roofPenthouses:[],roofTanks:[],roofSpines:[],trunks:[],crowns:[],lodMeshes:[]});
  }
  return renderChunks.get(key);
 }
@@ -246,11 +246,32 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
     ?(mobileProfile?30+Math.random()*72:34+Math.random()*100)
     :(mobileProfile?12+Math.random()*30:14+Math.random()*38);
   const landmark=district==='commercial'&&Math.hypot(cx,cz)<360&&Math.random()<.12;
+  const facilityRoll=Math.random();
+  const facilityType=!landmark&&district==='commercial'&&facilityRoll<.055?'mall':!landmark&&district==='mixed'&&facilityRoll<.045?'civic':null;
   if(landmark)h=mobileProfile?148+Math.random()*38:178+Math.random()*62;
+  else if(facilityType==='mall')h=mobileProfile?19+Math.random()*4:23+Math.random()*5;
+  else if(facilityType==='civic')h=mobileProfile?14+Math.random()*4:17+Math.random()*5;
   const paletteIndex=Math.floor(Math.random()*palette.length);
-  // Six silhouettes including rare landmark towers with a stepped crown.
+  // Destination malls and civic buildings receive recognizable entrances and glazing.
   const archetype=Math.random();
-  if(landmark){
+  if(facilityType==='mall'){
+   instanceDummy.position.set(cx,h*.34,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w*1.08,h*.68,d*1.08);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+   instanceDummy.position.set(cx,h*.82,cz-d*.08);instanceDummy.scale.set(w*.82,h*.3,d*.78);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+   pushStoreMatrix(renderChunk.facilityGlass,cx,h*.42,cz+d*.545,w*.76,h*.56,.22);
+   pushStoreMatrix(renderChunk.facilityGlass,cx-w*.545,h*.42,cz,w*.22,h*.56,d*.78,Math.PI/2);
+   pushStoreMatrix(renderChunk.facilityCanopies,cx,5.2,cz+d*.66,w*.78,.42,5.2);
+   for(const side of [-1,1])pushStoreMatrix(renderChunk.facilityColumns,cx+side*w*.34,2.6,cz+d*.66,.72,5.2,.72);
+   for(let step=0;step<3;step++)pushStoreMatrix(renderChunk.facilitySteps,cx,step*.22+.11,cz+d*.66+3.1+step*.72,w*.68,.22,.72);
+   pushStoreMatrix(renderChunk.facilitySignage,cx,h*.79,cz+d*.405,w*.46,1.8,.24);
+  }else if(facilityType==='civic'){
+   instanceDummy.position.set(cx,h*.34,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w*1.04,h*.68,d*1.04);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+   instanceDummy.position.set(cx,h*.82,cz-d*.12);instanceDummy.scale.set(w*.68,h*.3,d*.68);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+   pushStoreMatrix(renderChunk.facilityGlass,cx,h*.4,cz+d*.525,w*.54,h*.48,.2);
+   pushStoreMatrix(renderChunk.facilityCanopies,cx,5.6,cz+d*.62,w*.82,.48,4.8);
+   for(const side of [-1,1])pushStoreMatrix(renderChunk.facilityColumns,cx+side*w*.34,3.0,cz+d*.62,1.0,6,.9);
+   for(let step=0;step<4;step++)pushStoreMatrix(renderChunk.facilitySteps,cx,step*.2+.1,cz+d*.62+2.6+step*.62,w*.72,.2,.62);
+   pushStoreMatrix(renderChunk.facilitySignage,cx,h*.77,cz+d*.39,w*.38,1.5,.22);
+  }else if(landmark){
    instanceDummy.position.set(cx,h*.16,cz);instanceDummy.scale.set(w*1.08,h*.32,d*1.08);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
    instanceDummy.position.set(cx,h*.61,cz);instanceDummy.scale.set(w*.66,h*.62,d*.66);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
    instanceDummy.position.set(cx,h*.91,cz);instanceDummy.scale.set(w*.42,h*.16,d*.42);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
@@ -294,17 +315,17 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
    for(const side of [-1,1]){instanceDummy.position.set(cx+side*w*.29,1.7,cz+d/2+2.05);instanceDummy.scale.set(.32,3.4,.32);instanceDummy.updateMatrix();renderChunk.residentialPosts.push(instanceDummy.matrix.clone())}
   }
   // Selective balconies add depth to residential facades without per-building draw calls.
-  if(archetype>.46&&archetype<.82){
+  if(!facilityType&&archetype>.46&&archetype<.82){
    for(let floor=2;floor<Math.floor(h/4.1);floor+=3){
     instanceDummy.position.set(cx,2.25+floor*4.05,cz+d/2+.42);instanceDummy.scale.set(w*.48,.18,.92);instanceDummy.updateMatrix();renderChunk.balconies.push(instanceDummy.matrix.clone());
    }
   }
   // Architectural facade depth: corner pilasters and a raised roof parapet.
-  for(const sx of [-1,1])for(const sz of [-1,1]){
+  if(!facilityType)for(const sx of [-1,1])for(const sz of [-1,1]){
    instanceDummy.position.set(cx+sx*(w/2-.55),h/2,cz+sz*(d/2-.55));instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(.72,h,.72);instanceDummy.updateMatrix();renderChunk.facadePillars.push(instanceDummy.matrix.clone());
   }
   // Subtle horizontal floor bands break up tall blank facades without extra per-building meshes.
-  for(let floor=3;floor<Math.floor(h/4.05);floor+=3){
+  if(!facilityType)for(let floor=3;floor<Math.floor(h/4.05);floor+=3){
    const bandY=floor*4.05+.12,bandH=.16;
    instanceDummy.position.set(cx,bandY,cz-d/2-.04);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w+.12,bandH,.16);instanceDummy.updateMatrix();renderChunk.facadeBands.push(instanceDummy.matrix.clone());
    instanceDummy.position.set(cx,bandY,cz+d/2+.04);instanceDummy.updateMatrix();renderChunk.facadeBands.push(instanceDummy.matrix.clone());
@@ -319,7 +340,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   const collider={minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2};buildingColliders.push(collider);
   const cellKey=i+','+j;if(!collisionBuckets.has(cellKey))collisionBuckets.set(cellKey,[]);collisionBuckets.get(cellKey).push(collider);
   // Dense, four-sided window grids; all windows share one instanced draw call.
-  const floors=Math.max(3,Math.floor(h/4.1));
+  const floors=facilityType?0:Math.max(3,Math.floor(h/4.1));
   for(let f=0;f<floors;f+=(mobileProfile?3:2)){
    const wy=2.2+f*4.05;
    const facadeScale=landmark?(wy<h*.32?1:wy<h*.78?.66:.42):((archetype<.24&&wy>h*.68)||(archetype>=.24&&archetype<.46&&wy>h*.24)||archetype>=.46&&archetype<.64?.72:1);
@@ -338,7 +359,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
    }
   }
   // A few ground-floor storefronts add recognizable street-level variety.
-  const storefrontChance=district==='commercial'?.14:district==='mixed'?.085:.035;
+  const storefrontChance=facilityType?0:(district==='commercial'?.14:district==='mixed'?.085:.035);
   if(storefronts.length<72&&Math.random()<storefrontChance){
    const aw=w*.68,frontZ=cz+d/2+.12;
    const shopColor=[0x1e6570,0x9a6236,0x365c82,0x4d704d,0x76517d,0x9a493d][storefronts.length%6];
@@ -368,6 +389,12 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
 const buildingMat=new THREE.MeshStandardMaterial({color:0xffffff,map:facadeTexture,normalMap:facadePBR.normalMap,roughnessMap:facadePBR.roughnessMap,normalScale:new THREE.Vector2(.24,.24),roughness:.82,metalness:.06});
 const roofMat=mat(0x303c43,.9);
 for(const chunk of renderChunks.values()){
+ const addFacilityBatch=(field,material,maxDistance)=>{const data=chunk[field];if(!data.length)return;const mesh=new THREE.InstancedMesh(boxGeo,material,data.length);data.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?Math.min(maxDistance,760):maxDistance+300})};
+ addFacilityBatch('facilityGlass',glassMat,980);
+ addFacilityBatch('facilityCanopies',mat(0x263e4b,.3,.62),760);
+ addFacilityBatch('facilityColumns',mat(0xb5b9b2,.24,.72),760);
+ addFacilityBatch('facilitySteps',mat(0x7d8989,.78,.08),620);
+ addFacilityBatch('facilitySignage',mat(0x3f9ca5,.26,.42),760);
  for(let p=0;p<chunk.buildings.length;p++)if(chunk.buildings[p].length){const data=chunk.buildings[p],mesh=new THREE.InstancedMesh(boxGeo,buildingMat,data.length);mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(data.length*3),3);data.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new THREE.Color(chunk.palette[p]))});mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobileProfile;mesh.receiveShadow=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?1350:1900})}
  if(chunk.rooftopHVAC.length){const hvacMat=mat(0x9aa4a5,.68,.32),mesh=new THREE.InstancedMesh(boxGeo,hvacMat,chunk.rooftopHVAC.length);chunk.rooftopHVAC.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?720:1120})}
  if(chunk.rooftopSolar.length){const solarMat=mat(0x24465d,.16,.72),mesh=new THREE.InstancedMesh(boxGeo,solarMat,chunk.rooftopSolar.length);chunk.rooftopSolar.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?760:1180})}
