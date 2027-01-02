@@ -745,10 +745,24 @@ say('PaceCity에 오신 것을 환영합니다');
 const isMobile=mobileProfile;
 if(isMobile)$('hint').innerHTML='<b>왼쪽 패드</b> 이동 · <b>RUN</b> 달리기<br><b>SHOP / CAR</b> 상호작용 · <b>LOOK</b> 시점 조작';
 let animationFrameId=0,currentPixelRatio=Math.min(devicePixelRatio,maxPixelRatio);
-let perfWindowStart=performance.now(),perfFrameCount=0;
+let perfWindowStart=performance.now(),perfFrameCount=0,slowPerfWindows=0,fastPerfWindows=0;
+let adaptiveShadows=renderer.shadowMap.enabled;
 const minPixelRatio=mobileProfile?(lowEndProfile?.75:.82):1.0;
 function setRenderResolution(nextRatio){const next=Math.max(minPixelRatio,Math.min(maxPixelRatio,nextRatio));if(Math.abs(next-currentPixelRatio)<.025)return;currentPixelRatio=next;renderer.setPixelRatio(currentPixelRatio);renderer.setSize(innerWidth,innerHeight,false)}
-function samplePerformance(now){if(!mobileProfile)return;perfFrameCount++;const elapsed=now-perfWindowStart;if(elapsed<2200)return;const fps=perfFrameCount*1000/elapsed;if(fps<43)setRenderResolution(currentPixelRatio-.10);else if(fps>57)setRenderResolution(currentPixelRatio+.05);perfWindowStart=now;perfFrameCount=0}
+function samplePerformance(now){
+ if(!mobileProfile)return;
+ perfFrameCount++;
+ const elapsed=now-perfWindowStart;
+ if(elapsed<2200)return;
+ const fps=perfFrameCount*1000/elapsed;
+ if(fps<43){slowPerfWindows++;fastPerfWindows=0;setRenderResolution(currentPixelRatio-(fps<34?.14:.10))}
+ else if(fps>57){fastPerfWindows++;slowPerfWindows=0;setRenderResolution(currentPixelRatio+.05)}
+ else{slowPerfWindows=0;fastPerfWindows=0}
+ // Reduce GPU shadow work only after repeated slow windows; restore cautiously on capable devices.
+ if(slowPerfWindows>=2&&adaptiveShadows){renderer.shadowMap.enabled=false;sun.castShadow=false;adaptiveShadows=false;slowPerfWindows=0}
+ if(fastPerfWindows>=5&&highEndProfile&&!adaptiveShadows){renderer.shadowMap.enabled=true;sun.castShadow=true;adaptiveShadows=true;fastPerfWindows=0}
+ perfWindowStart=now;perfFrameCount=0;
+}
 function animate(now){if(document.hidden){animationFrameId=0;return}animationFrameId=requestAnimationFrame(animate);const dt=Math.min(clockObj.getDelta(),.04);update(dt);renderer.render(scene,camera);samplePerformance(now||performance.now())}
 function startRenderLoop(){if(animationFrameId||document.hidden)return;clockObj.getDelta();animationFrameId=requestAnimationFrame(animate)}
 function stopRenderLoop(){if(animationFrameId){cancelAnimationFrame(animationFrameId);animationFrameId=0}clockObj.getDelta()}
