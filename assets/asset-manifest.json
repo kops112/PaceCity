@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "project": "PaceCity",
+  "target": "Android / Three.js",
+  "assets": [
+    {
+      "id": "kenney-city-commercial",
+      "name": "Kenney City Kit (Commercial)",
+      "creator": "Kenney",
+      "source": "https://kenney.nl/assets/city-kit-commercial",
+      "license": "CC0-1.0",
+      "status": "selected-not-imported",
+      "intendedUse": [
+        "building modules",
+        "skyscrapers",
+        "storefronts"
+      ],
+      "localFiles": [],
+      "notes": "Verify included pack license file and choose GLTF/GLB exports before import."
+    },
+    {
+      "id": "kenney-city-roads",
+      "name": "Kenney City Kit (Roads)",
+      "creator": "Kenney",
+      "source": "https://kenney.nl/assets/city-kit-roads",
+      "license": "CC0-1.0",
+      "status": "selected-not-imported",
+      "intendedUse": [
+        "road modules",
+        "street signs",
+        "traffic lights"
+      ],
+      "localFiles": [],
+      "notes": "Select modular road pieces and atlas materials for mobile."
+    },
+    {
+      "id": "kenney-city-suburban",
+      "name": "Kenney City Kit (Suburban)",
+      "creator": "Kenney",
+      "source": "https://kenney-assets.itch.io/city-kit-suburban",
+      "license": "CC0-1.0",
+      "status": "selected-not-imported",
+      "intendedUse": [
+        "houses",
+        "fences",
+        "driveways",
+        "trees"
+      ],
+      "localFiles": [],
+      "notes": "Pack page lists GLTF and other formats; import optimized GLB where available."
+    },
+    {
+      "id": "polyhaven-library",
+      "name": "Poly Haven library (individual assets to be selected)",
+      "creator": "Poly Haven contributors",
+      "source": "https://polyhaven.com/license",
+      "license": "CC0-1.0",
+      "status": "source-approved-assets-not-selected",
+      "intendedUse": [
+        "PBR asphalt",
+        "concrete",
+        "facade",
+        "ground",
+        "sky HDRI"
+      ],
+      "localFiles": [],
+      "notes": "Choose individual assets and download mobile-sized texture sets; retain per-asset names and source URLs."
+    }
+  ]
+}
