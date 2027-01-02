@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -s .cache/ara-citizens/pacecity_citizen_01.glb ]; then
+          if [ ! -s .cache/ara-citizens/pacecity_citizen_01.glb ] || [ ! -s .cache/ara-citizens/pacecity_citizen_02.glb ] || [ ! -s .cache/ara-citizens/pacecity_citizen_03.glb ] || [ ! -s .cache/ara-citizens/pacecity_citizen_04.glb ] || [ ! -s .cache/ara-citizens/pacecity_citizen_05.glb ]; then
             mkdir -p .cache/ara-generator .cache/ara-citizens
             git init .cache/ara-generator
             git -C .cache/ara-generator remote add origin https://github.com/gustavtk/3d-gen-TU.git
