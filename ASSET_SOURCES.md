@@ -1,0 +1,31 @@
+# PaceCity — Free Asset Review & Credits
+
+Last reviewed: 2027-01-02
+
+## Approved candidate: Kit Cidade Low Poly
+
+- Repository: https://github.com/kayquer/kit-cidade-lowpoly
+- License: CC0 1.0 (public domain dedication; commercial use and modification permitted).
+- Formats: GLB / glTF.
+- Scope: 207 city models, including residential and commercial buildings, industrial structures, public facilities, street furniture, vegetation and vehicles.
+- Original authors listed in the repository's CITATION.cff:
+  - Kayque Rotondo
+  - Cláudia Dias Roxinol
+- Origin: original models created for the educational game "Guardião da Água"; Blender generation scripts are included by the source project.
+- Technical profile stated by the source: low-poly, flat colors, no textures, up to 1,500 triangles per model.
+
+### PaceCity integration decision
+
+Reviewed on 2027-01-02. The pack is a strong candidate for distant-city LODs, background silhouettes and selected low-poly props. It is not being substituted for close-up buildings because PaceCity's close-range visual target requires more realistic PBR materials and architectural detail. No model from this pack is currently shipped by the latest building-variation commit.
+
+If models from this pack are integrated later, preserve the original GLB files and this credit record, and add an in-game Credits entry:
+
+"Kit Cidade Low Poly — Kayque Rotondo and Cláudia Dias Roxinol (CC0 1.0)."
+
+## Asset intake rules
+
+1. Verify the exact license for each pack and any separately licensed textures or dependencies.
+2. Prefer GLB/glTF and mobile-suitable geometry; inspect model size, triangle count, materials and texture dimensions.
+3. Use realistic, detailed assets near the player; reserve stylized low-poly assets for distant LODs or deliberately stylized areas.
+4. Keep original author names and license details in this file and in the in-game Credits screen whenever assets are integrated.
+5. Do not add an asset pack solely because it is free; test its visual fit and mobile performance first.
