@@ -18,11 +18,13 @@ const araRoot = resolve(process.env.ARA_ROOT || '.cache/ara-generator');
 const outDir = resolve(arg('out', 'public/assets/characters'));
 
 const load = async (path) => import(pathToFileURL(join(araRoot, path)).href);
-const [{ nodeLibrary }, { buildHuman }, { randomParams, yearsToAge }, { planExport, runExport }] = await Promise.all([
+const [{ nodeLibrary }, { buildHuman, textureFiles }, { randomParams, yearsToAge }, { exportGLB }, { Animator }, { CLIPS }] = await Promise.all([
   load('scripts/node-assets.ts'),
   load('src/core/human.ts'),
   load('src/core/params.ts'),
-  load('src/export/index.ts'),
+  load('src/export/glb.ts'),
+  load('src/core/anim/evaluate.ts'),
+  load('src/core/anim/clips.ts'),
 ]);
 
 const lib = await nodeLibrary();
@@ -39,17 +41,6 @@ const cast = [
   { age: 67, gender: 0.92, african: 0.42, asian: 0.38, caucasian: 0.20 },
   { age: 38, gender: 0.04, african: 0.34, asian: 0.32, caucasian: 0.34 },
 ];
-
-const settings = {
-  mode: 'animated',
-  format: 'glb',
-  clips: ['idle', 'walk'],
-  packaging: 'embedded',
-  clipMesh: false,
-  rootMotion: false,
-  loopSuffix: false,
-  weaponFile: 'held',
-};
 
 for (let i = 0; i < cast.length; i++) {
   const profile = cast[i];
@@ -68,14 +59,20 @@ for (let i = 0; i < cast.length; i++) {
     restPose: 'A',
     animations: true,
     tattoos: [],
-    weapon: 'none',
     underwear: true,
   });
   if (profile.age >= 60) params.hairColor = '#85817b';
   const character = await buildHuman(lib, params);
-  const plan = planExport(character, settings);
-  const file = await runExport(lib, character, plan);
+  const animator = new Animator(character.rig);
+  const clips = ['idle', 'walk'].map(id => {
+    const clip = CLIPS.find(item => item.id === id);
+    return { name: clip.name, loop: clip.loop, ...animator.bake(clip, 30, { rootMotion: false }) };
+  });
+  const textureNames = textureFiles(character.mesh);
+  const textureData = await Promise.all(textureNames.map(name => lib.texture(name)));
+  const textures = new Map(textureNames.map((name, index) => [name, textureData[index]]));
+  const glb = exportGLB(character.mesh, params.name, textures, character.rig, clips);
   const target = join(outDir, `${params.name}.glb`);
-  await writeFile(target, file.data);
-  console.log(`[PaceCity] ${params.name}: ${(character.height * 100).toFixed(0)} cm, ${character.mesh.positions.length / 9} triangles, ${(file.data.length / 1024 / 1024).toFixed(2)} MB`);
+  await writeFile(target, glb);
+  console.log(`[PaceCity] ${params.name}: ${(character.height * 100).toFixed(0)} cm, ${character.mesh.positions.length / 9} triangles, ${(glb.length / 1024 / 1024).toFixed(2)} MB`);
 }
