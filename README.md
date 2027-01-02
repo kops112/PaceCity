@@ -28,7 +28,9 @@ Install Node.js 22+, then run `npm install`, `npm run dev`. The production web b
 - Drivable player car with acceleration, steering, braking and building collision
 - Player movement with building collision boundaries
 - Ambient traffic vehicles
-- Responsive HUD, minimap, district label and mobile touch controls
+- Responsive HUD, full-world minimap, district label and mobile touch controls
+- Expanded city grid: 19 × 19 blocks (361 building plots), approximately 1.98 km across between outer grid edges
+- Scaled ground and ocean planes with a longer camera draw distance
 - Mobile graphics preset: reduced pixel ratio, disabled real-time shadows on touch devices, lower-detail tree geometry and reduced ambient traffic on low-end phones
 - Instanced building windows and vegetation to reduce repeated-mesh draw calls
 
@@ -43,7 +45,7 @@ This is the first playable foundation, not a finished AAA production. Next miles
 
 ## Mobile performance targets
 
-The mobile preset prioritizes stable frame pacing over desktop-only effects. Touch devices use a capped render pixel ratio, disable real-time shadow maps, use lower-detail tree geometry, and reduce ambient traffic on lower-memory / lower-core devices. Repeated windows and vegetation use `InstancedMesh` batches. These are implementation safeguards, not measured FPS guarantees; final profiling still needs to be done on physical Android devices across low-, mid- and high-tier hardware.
+The mobile preset prioritizes stable frame pacing while preserving higher quality on capable phones. Low-end devices use a capped 1.0 render pixel ratio without real-time shadows; typical phones use 1.2 without real-time shadows; high-end phones (when hardware hints report at least 8 CPU cores and 6 GB memory) use up to 1.45 and 768px shadows. The city grid is 19 × 19 blocks (361 building plots), about 1.98 km across between outer grid edges; the ground plane spans 2.48 km. Repeated windows and vegetation use `InstancedMesh` batches, and collision checks use nearby spatial buckets rather than scanning every building. The minimap shows the whole city. These are implementation safeguards, not measured FPS guarantees; final profiling still needs to be done on physical Android devices across low-, mid- and high-tier hardware.
 
 ## Android APK
 
