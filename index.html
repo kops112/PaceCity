@@ -718,6 +718,41 @@ for(let x=-5;x<=5;x+=2.5){cube(interiorGroup,boxGeo,interiorWood,x,-217.2,-5.9,1
 cube(interiorGroup,boxGeo,interiorMetal,1.9,-219.35,-2.3,.45,.22,.35);
 const interiorLight=new THREE.PointLight(0xffd7a3,18,18,2);interiorLight.position.set(0,-215.7,0);interiorGroup.add(interiorLight);
 const interiorDoor=new THREE.Mesh(new THREE.BoxGeometry(1.9,2.8,.12),interiorGlass);interiorDoor.position.set(0,-218.55,6.82);interiorGroup.add(interiorDoor);
+// Shop-specific interior sets share one compact room; only one set is visible at a time.
+const cafeInterior=new THREE.Group(),marketInterior=new THREE.Group(),convenienceInterior=new THREE.Group();
+interiorGroup.add(cafeInterior,marketInterior,convenienceInterior);
+const cafeTableMat=mat(0x76513b,.48,.62),cafeSeatMat=mat(0x344b52,.34,.68),productColors=[0xc66d45,0x668b68,0xc6a34e,0x587c9b,0x9c6c9c].map(c=>mat(c,.08,.58));
+function interiorBox(parent,material,x,y,z,sx,sy,sz){return cube(parent,boxGeo,material,x,y,z,sx,sy,sz)}
+// Cafe: compact tables, chairs and a menu board.
+for(const x of [-3.7,3.7]){
+ interiorBox(cafeInterior,cafeTableMat,x,-219.18,1.35,1.65,.16,1.25);
+ interiorBox(cafeInterior,interiorMetal,x,-219.55,1.35,.16,.65,.16);
+ for(const side of [-1,1]){
+  interiorBox(cafeInterior,cafeSeatMat,x+side*1.25,-219.35,1.35,.72,.16,.72);
+  interiorBox(cafeInterior,interiorMetal,x+side*1.25,-219.72,1.35,.12,.55,.12);
+ }
+}
+interiorBox(cafeInterior,interiorTrim,4.95,-216.65,-5.9,2.5,1.55,.16);
+for(let k=0;k<4;k++)interiorBox(cafeInterior,productColors[k],4.25+k*.46,-216.55,-5.78,.28,.85,.08);
+// Market: double-sided gondola shelves with small colored product blocks.
+for(const x of [-4.4,-1.8,1.0]){
+ interiorBox(marketInterior,interiorMetal,x,-219.05,1.0,.18,2.05,5.2);
+ for(let level=0;level<3;level++){
+  interiorBox(marketInterior,interiorWood,x,-219.75+level*.68,1.0,1.35,.12,5.15);
+  for(let n=0;n<5;n++)interiorBox(marketInterior,productColors[(n+level)%productColors.length],x+(n-2)*.24,-219.48+level*.68,1.0,.19,.42,.62);
+ }
+}
+interiorBox(marketInterior,interiorGlass,5.35,-218.1,-4.5,1.45,3.25,2.1);
+interiorBox(marketInterior,interiorMetal,5.35,-219.65,-4.5,1.5,.18,2.15);
+// Convenience shop: wall display, cooler and a small queue rail.
+for(let level=0;level<3;level++){
+ interiorBox(convenienceInterior,interiorWood,-5.65,-219.5+level*.72,-1.2,1.65,.12,4.8);
+ for(let n=0;n<4;n++)interiorBox(convenienceInterior,productColors[(n+level+1)%productColors.length],-5.55,-219.22+level*.72,-3.0+n*1.15,.42,.42,.68);
+}
+interiorBox(convenienceInterior,interiorGlass,5.25,-218.15,-4.7,1.35,3.1,2.0);
+interiorBox(convenienceInterior,interiorMetal,5.25,-219.68,-4.7,1.42,.16,2.05);
+for(const z of [-.8,1.0])interiorBox(convenienceInterior,interiorMetal,3.2,-219.5,z,.12,.12,1.25);
+cafeInterior.visible=false;marketInterior.visible=false;convenienceInterior.visible=false;
 let insideStore=false,activeStore=null,nearbyStore=null,nearCounter=false,outsideStorePosition=new THREE.Vector3(),outsideStoreHeading=0;
 let storeScanTimer=0,nearbyStoreDistance=Infinity,mapRefreshTimer=0,lastClockLabel='',lastSpeedLabel='';
 function setHTMLIfChanged(id,value){const el=$(id);if(el.innerHTML!==value)el.innerHTML=value}
@@ -725,12 +760,16 @@ function setTextIfChanged(id,value){const el=$(id);if(el.textContent!==value)el.
 function enterStore(store){
  if(driving)return;
  activeStore=store;outsideStorePosition.copy(player.position);outsideStoreHeading=heading;insideStore=true;interiorDoor.rotation.y=Math.PI/2;
+ const storeName=store.name.toUpperCase();
+ cafeInterior.visible=/CAFE|COFFEE|DINER/.test(storeName);
+ marketInterior.visible=/MARKET|GREEN CORNER/.test(storeName);
+ convenienceInterior.visible=!cafeInterior.visible&&!marketInterior.visible;
  player.position.set(0,-220,4.45);player.rotation.y=0;heading=0;velocity.set(0,0,0);
  $('district').textContent=store.name;$('mapbox').style.display='none';$('mode').textContent='IN STORE';setTextIfChanged('interactBtn','EXIT');
  setHTMLIfChanged('prompt','<b>E / EXIT</b> · 가게 밖으로 나가기');$('prompt').style.display='block';say(store.name+'에 입장했습니다');
 }
 function leaveStore(){
- insideStore=false;nearCounter=false;interiorDoor.rotation.y=0;player.position.copy(outsideStorePosition);heading=outsideStoreHeading;player.rotation.y=heading;velocity.set(0,0,0);
+ insideStore=false;nearCounter=false;interiorDoor.rotation.y=0;cafeInterior.visible=false;marketInterior.visible=false;convenienceInterior.visible=false;player.position.copy(outsideStorePosition);heading=outsideStoreHeading;player.rotation.y=heading;velocity.set(0,0,0);
  $('mapbox').style.display='block';$('mode').textContent='ON FOOT';$('interactBtn').textContent='ENTER';$('prompt').style.display='none';say('가게에서 나왔습니다');activeStore=null;
 }
 const clockObj=new THREE.Clock();
