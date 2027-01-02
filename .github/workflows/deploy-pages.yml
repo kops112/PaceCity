@@ -8,6 +8,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - "vite.config.js"
+      - "scripts/**"
       - "assets/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
