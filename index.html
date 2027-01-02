@@ -219,7 +219,7 @@ function getRenderChunk(i,j){
 }
 const collisionBuckets=new Map();
 const storefronts=[],storefrontSignMatrices=[];
-const storefrontBatches={frames:[],glazing:[],doors:[],doorFrames:[],canopies:[],canopyAccents:[],planters:[],plants:[]};
+const storefrontBatches={frames:[],glazing:[],doors:[],doorFrames:[],canopies:[],canopyAccents:[],canopyTints:[],planters:[],plants:[]};
 const shopNames=['HARBOR CAFE','CITY MARKET','NORTHSIDE COFFEE','METRO STORE','GREEN CORNER','PACE DINER'];
 const storefrontFrameMat=mat(0x172630,.48,.35),storefrontGlassMat=new THREE.MeshStandardMaterial({color:0x5c9da8,metalness:.35,roughness:.22,transparent:true,opacity:.82});
 const storefrontDoorMat=new THREE.MeshStandardMaterial({color:0x31515d,metalness:.3,roughness:.24,transparent:true,opacity:.9});
@@ -347,6 +347,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
    pushStoreMatrix(storefrontBatches.doors,cx+aw*.27,1.48,frontZ+.235,aw*.22,2.72,.07);
    for(const side of [-1,1])pushStoreMatrix(storefrontBatches.doorFrames,cx+side*aw*.16,1.5,frontZ+.29,.075,2.95,.12);
    pushStoreMatrix(storefrontBatches.canopies,cx,4.18,frontZ+.48,aw*1.04,.24,1.05);
+   instanceDummy.position.set(cx,4.18,frontZ+.48);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(aw*1.04,.24,1.05);instanceDummy.updateMatrix();storefrontBatches.canopyTints.push({matrix:instanceDummy.matrix.clone(),color:shopColor});
    pushStoreMatrix(storefrontBatches.canopyAccents,cx,4.34,frontZ+.48,aw*1.04,.08,1.05);
    for(const side of [-1,1]){
     pushStoreMatrix(storefrontBatches.planters,cx+side*(aw*.58),.48,frontZ+.52,.72,.85,.72);
@@ -413,6 +414,12 @@ addStoreBatch(storefrontBatches.glazing,storefrontGlassMat);
 addStoreBatch(storefrontBatches.doors,storefrontDoorMat);
 addStoreBatch(storefrontBatches.doorFrames,storefrontFrameMat);
 addStoreBatch(storefrontBatches.canopies,storefrontCanopyMat);
+if(storefrontBatches.canopyTints.length){
+ const canopyTintMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62,metalness:.08});
+ const canopyTints=new THREE.InstancedMesh(boxGeo,canopyTintMat,storefrontBatches.canopyTints.length);
+ storefrontBatches.canopyTints.forEach((item,i)=>{canopyTints.setMatrixAt(i,item.matrix);canopyTints.setColorAt(i,new THREE.Color(item.color))});
+ canopyTints.instanceMatrix.needsUpdate=true;if(canopyTints.instanceColor)canopyTints.instanceColor.needsUpdate=true;canopyTints.computeBoundingSphere();city.add(canopyTints);
+}
 addStoreBatch(storefrontBatches.canopyAccents,storefrontCanopyMat,boxGeo,0x5ed6bd);
 addStoreBatch(storefrontBatches.planters,storefrontPlanterMat);
 addStoreBatch(storefrontBatches.plants,storefrontPlantMat);
