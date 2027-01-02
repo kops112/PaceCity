@@ -40,6 +40,33 @@ jobs:
           curl -fL --retry 3 "$BASE/Ultimate%20Modular%20Women%20-%20April%202022/Individual%20Characters/glTF/Casual.gltf" -o public/assets/characters/quaternius_female_casual.gltf
           curl -fL --retry 3 "$BASE/Ultimate%20Modular%20Women%20-%20April%202022/Individual%20Characters/glTF/Formal.gltf" -o public/assets/characters/quaternius_female_formal.gltf
       - name: Setup Node.js
+      - name: Cache detailed MakeHuman citizens
+        uses: actions/cache@v4
+        with:
+          path: .cache/ara-citizens
+          key: pacecity-ara-citizens-3d78dcad-\${{ hashFiles('scripts/generate-citizens.mjs') }}
+      - name: Generate detailed CC0 MakeHuman citizens
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -s .cache/ara-citizens/pacecity_citizen_01.glb ]; then
+            mkdir -p .cache/ara-generator .cache/ara-citizens
+            git init .cache/ara-generator
+            git -C .cache/ara-generator remote add origin https://github.com/gustavtk/3d-gen-TU.git
+            git -C .cache/ara-generator fetch --depth 1 origin 3d78dcad462feeeb64db7fe667a7c34105a10a45
+            git -C .cache/ara-generator checkout --detach FETCH_HEAD
+            npm ci --prefix .cache/ara-generator
+            npm run setup-assets --prefix .cache/ara-generator
+            (
+              cd .cache/ara-generator
+              ARA_ROOT="$PWD" node --import tsx "$GITHUB_WORKSPACE/scripts/generate-citizens.mjs" --out "$GITHUB_WORKSPACE/.cache/ara-citizens"
+            )
+          fi
+          mkdir -p public/assets/characters
+          cp .cache/ara-citizens/*.glb public/assets/characters/
+          for n in 01 02 03 04 05; do
+            test -s "public/assets/characters/pacecity_citizen_\${n}.glb"
+          done
         uses: actions/setup-node@v4
         with:
           node-version: 22
