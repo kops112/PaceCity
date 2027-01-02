@@ -36,14 +36,23 @@ const SKY = RAW + 'mrdoob/three.js/r160/examples/textures/equirectangular/bloube
 const ASPHALT = RAW + 'HelloClyde/tesla-media-center/9d7cb51cf5ddf3e02fa8d6e1c129168d11af4aae/web/public/textures/city-sample/';
 const CONCRETE = RAW + 'luc122c/tank-game/128f1c25d6f562a87f680e7f8413e56bf77e0fe1/public/textures/concrete.webp';
 
+// Korean lane markings, crossings and signals, plus the signal cycle that drives traffic.
+const ROADS = 'buildKoreanRoads({scene,city,lineMat,curbMat,edgeLineMat,signalMeshes:[signalPoles,signalHousings,verticalSignalLamps,horizontalSignalLamps],trafficSignals,now:()=>clock});\n';
+
 const vehicles = {
   name: 'pacecity-vehicles',
   transformIndexHtml: {
     order: 'pre',
     handler: html => html
-      .replace("import * as THREE from 'three';", "$&\nimport { upgradeCars } from '/src/vehicles.js';\nimport { upgradeHeroCar } from '/src/hero-car.js';\nimport { addHdriSky } from '/src/hdri-sky.js';\nimport { applyRealMaterials } from '/src/materials.js';")
+      .replace("import * as THREE from 'three';", "$&\nimport { upgradeCars } from '/src/vehicles.js';\nimport { upgradeHeroCar } from '/src/hero-car.js';\nimport { addHdriSky } from '/src/hdri-sky.js';\nimport { applyRealMaterials } from '/src/materials.js';\nimport { buildKoreanRoads } from '/src/korea-roads.js';")
       .replace('setLoadProgress(100,', 'upgradeCars(traffic);\nupgradeHeroCar(car,renderer);\naddHdriSky(car);\n$&')
       .replace('setLoadProgress(100,', 'applyRealMaterials({roadMat,groundMat,buildingMat,sideMat,curbMat},textureAnisotropy);\n$&')
+      .replace('setLoadProgress(100,', () => ROADS + 'setLoadProgress(100,')
+      // 32 s cycle: straight, yellow, protected left, yellow for each axis.
+      .replace('(clock+s.offset)%20', '(clock+s.offset)%32')
+      .replace('const vGreen=phase<8,hGreen=phase>=10&&phase<18;', 'const vGreen=phase<8,hGreen=phase>=16&&phase<24;')
+      // Pedestrians must yield to the traffic they actually cross.
+      .replace("carsGreen=p.crossingAxis==='x'?p.crossingSignal.horizontalGreen:p.crossingSignal.verticalGreen", "carsGreen=p.crossingAxis==='x'?p.crossingSignal.verticalGreen:p.crossingSignal.horizontalGreen")
       .replace('</body>', '<div style="position:fixed;left:6px;bottom:2px;font:9px sans-serif;color:#fff8;pointer-events:none;z-index:99">Car Concept © Eric Chadwick / DGG, CC BY 4.0</div>\n$&')
   },
   async generateBundle() {
