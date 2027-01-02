@@ -1,0 +1,10 @@
+{
+  "id": "kenney-car-kit",
+  "creator": "Kenney",
+  "source": "https://kenney.nl/assets/car-kit",
+  "mirror": "https://github.com/autowarefoundation/auto_e2e/tree/75e48cbe0302f60938a88083a0467e656c204b0f/Tools/DataModelConsole/web/public/assets/semantic-occupancy/kenney-car-kit",
+  "license": "CC0-1.0",
+  "status": "downloaded-at-build-time",
+  "files": ["sedan-sports.glb", "suv-luxury.glb", "van.glb", "Textures/colormap.png"],
+  "modifications": "Uniformly scaled at runtime"
+}
