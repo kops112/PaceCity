@@ -35,9 +35,9 @@ await mkdir(outDir, { recursive: true });
 const cast = [
   { age: 22, gender: 0.06, african: 0.86, asian: 0.08, caucasian: 0.06 },
   { age: 29, gender: 0.94, african: 0.06, asian: 0.86, caucasian: 0.08 },
-  { age: 38, gender: 0.08, african: 0.08, asian: 0.14, caucasian: 0.78 },
-  { age: 53, gender: 0.92, african: 0.42, asian: 0.38, caucasian: 0.20 },
-  { age: 67, gender: 0.04, african: 0.34, asian: 0.32, caucasian: 0.34 },
+  { age: 53, gender: 0.08, african: 0.08, asian: 0.14, caucasian: 0.78 },
+  { age: 67, gender: 0.92, african: 0.42, asian: 0.38, caucasian: 0.20 },
+  { age: 38, gender: 0.04, african: 0.34, asian: 0.32, caucasian: 0.34 },
 ];
 
 const settings = {
