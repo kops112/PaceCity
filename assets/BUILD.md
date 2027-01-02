@@ -1,1 +1,1 @@
-High-poly pass: city primitives and nearby traffic cars
+Auto-instancing pass for loose static meshes
