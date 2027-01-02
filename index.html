@@ -179,8 +179,8 @@ for(let i=0;i<trafficSignals.length;i++){
   signalDummy.position.set(px,2.6,pz);signalDummy.rotation.set(0,0,0);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();signalPoles.setMatrixAt(signalPoleIndex,signalDummy.matrix);
   signalDummy.position.set(px,4.15,pz);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();signalHousings.setMatrixAt(signalPoleIndex,signalDummy.matrix);signalPoleIndex++;
  }
- signalDummy.position.set(signal.x+6,4.15,signal.z+6.38);signalDummy.rotation.set(0,0,0);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();verticalSignalLamps.setMatrixAt(i,signalDummy.matrix);
- signalDummy.position.set(signal.x-6.38,4.15,signal.z-6);signalDummy.rotation.set(0,Math.PI/2,0);signalDummy.updateMatrix();horizontalSignalLamps.setMatrixAt(i,signalDummy.matrix);
+ signalDummy.position.set(signal.x+6,4.15,signal.z+6.68);signalDummy.rotation.set(0,0,0);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();verticalSignalLamps.setMatrixAt(i,signalDummy.matrix);
+ signalDummy.position.set(signal.x-6.68,4.15,signal.z-6);signalDummy.rotation.set(0,Math.PI/2,0);signalDummy.updateMatrix();horizontalSignalLamps.setMatrixAt(i,signalDummy.matrix);
  verticalSignalLamps.setColorAt(i,new THREE.Color(0x39e6a4));horizontalSignalLamps.setColorAt(i,new THREE.Color(0xf0444f));
  for(let side of [-1,1])for(let k=-2;k<=3;k++){
   signalDummy.position.set(signal.x, .075, signal.z+side*10+k*.95);signalDummy.rotation.set(0,0,0);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();crosswalks.setMatrixAt(signalStripeIndex++,signalDummy.matrix);
