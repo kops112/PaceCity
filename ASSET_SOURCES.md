@@ -29,3 +29,12 @@ If models from this pack are integrated later, preserve the original GLB files a
 3. Use realistic, detailed assets near the player; reserve stylized low-poly assets for distant LODs or deliberately stylized areas.
 4. Keep original author names and license details in this file and in the in-game Credits screen whenever assets are integrated.
 5. Do not add an asset pack solely because it is free; test its visual fit and mobile performance first.
+
+
+## Approved PBR texture candidates: Poly Haven
+
+- **Asphalt 02** — Rob Tuytel, CC0; weathered asphalt with coarse aggregate and subtle cracking. Source: https://polyhaven.com/a/asphalt_02
+- **Concrete** — Rob Tuytel, CC0; weathered concrete panels with grooves and surface wear. Source: https://polyhaven.com/a/concrete
+- **Concrete Wall 002** — Poly Haven, CC0; weathered concrete-brick facade. Source: https://polyhaven.com/a/t_concrete_wall_002
+
+These are approved source candidates only; their texture files have not yet been bundled in PaceCity. The current runtime PBR detail maps are generated locally as a dependency-free fallback. Import selected 1K/2K JPG maps (diffuse, GL normal, roughness) into `assets/textures/` only after verifying file integrity and Android build size.
