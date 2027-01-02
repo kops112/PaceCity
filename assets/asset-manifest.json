@@ -65,6 +65,50 @@
       ],
       "localFiles": [],
       "notes": "Choose individual assets and download mobile-sized texture sets; retain per-asset names and source URLs."
+    },
+    {
+      "id": "polyhaven-asphalt-02",
+      "name": "Asphalt 02",
+      "creator": "Rob Tuytel",
+      "source": "https://polyhaven.com/a/asphalt_02",
+      "license": "CC0-1.0",
+      "status": "selected-not-imported",
+      "intendedUse": [
+        "road albedo",
+        "road normal",
+        "road roughness"
+      ],
+      "localFiles": [],
+      "notes": "Weathered asphalt PBR candidate. Import optimized 1K/2K JPG maps only after verifying file integrity; not yet shipped."
+    },
+    {
+      "id": "polyhaven-concrete-panels",
+      "name": "Concrete",
+      "creator": "Rob Tuytel",
+      "source": "https://polyhaven.com/a/concrete",
+      "license": "CC0-1.0",
+      "status": "selected-not-imported",
+      "intendedUse": [
+        "building facade albedo",
+        "facade normal",
+        "facade roughness"
+      ],
+      "localFiles": [],
+      "notes": "Weathered grooved concrete panel PBR candidate. Not yet shipped."
+    },
+    {
+      "id": "polyhaven-concrete-wall-002",
+      "name": "Concrete Wall 002",
+      "creator": "Poly Haven contributors",
+      "source": "https://polyhaven.com/a/t_concrete_wall_002",
+      "license": "CC0-1.0",
+      "status": "selected-not-imported",
+      "intendedUse": [
+        "facade variation",
+        "low-rise exterior walls"
+      ],
+      "localFiles": [],
+      "notes": "Weathered concrete brick facade candidate. Not yet shipped."
     }
   ]
 }
