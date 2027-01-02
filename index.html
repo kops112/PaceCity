@@ -281,7 +281,7 @@ addEventListener('touchmove',e=>{if(lookTouch&&e.touches.length){const t=e.touch
 addEventListener('touchend',()=>lastTouch=null);
 function say(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1900)}
 function toggleVehicle(){
- if(insideStore){leaveStore();return}
+ if(insideStore){if(nearCounter){say(activeStore.name+': 어서 오세요! 편하게 둘러보세요.');return}leaveStore();return}
  if(!driving&&nearbyStore&&player.position.distanceTo(nearbyStore.position)<6.5){enterStore(nearbyStore);return}
  if(!driving&&player.position.distanceTo(car.position)<5.2){driving=true;player.visible=false;$('mode').textContent='DRIVING';$('hint').innerHTML='<b>W / ↑</b> 가속 · <b>S / ↓</b> 후진<br><b>A D</b> 조향 · <b>SPACE</b> 브레이크 · <b>E</b> 하차';say('차량에 탑승했습니다')}
  else if(driving){driving=false;player.visible=true;player.position.set(car.position.x+3,0,car.position.z);heading=car.rotation.y;$('mode').textContent='ON FOOT';$('hint').innerHTML='<b>WASD</b> 이동 · <b>SHIFT</b> 달리기<br><b>E</b> 차량 탑승 / 내리기 · <b>마우스</b> 시점';say('차량에서 내렸습니다')}
@@ -318,16 +318,16 @@ for(let x=-5;x<=5;x+=2.5){cube(interiorGroup,boxGeo,interiorWood,x,-217.2,-5.9,1
 cube(interiorGroup,boxGeo,interiorMetal,1.9,-219.35,-2.3,.45,.22,.35);
 const interiorLight=new THREE.PointLight(0xffd7a3,18,18,2);interiorLight.position.set(0,-215.7,0);interiorGroup.add(interiorLight);
 const interiorDoor=new THREE.Mesh(new THREE.BoxGeometry(1.9,2.8,.12),interiorGlass);interiorDoor.position.set(0,-218.55,6.82);interiorGroup.add(interiorDoor);
-let insideStore=false,activeStore=null,nearbyStore=null,outsideStorePosition=new THREE.Vector3(),outsideStoreHeading=0;
+let insideStore=false,activeStore=null,nearbyStore=null,nearCounter=false,outsideStorePosition=new THREE.Vector3(),outsideStoreHeading=0;
 function enterStore(store){
  if(driving)return;
- activeStore=store;outsideStorePosition.copy(player.position);outsideStoreHeading=heading;insideStore=true;
+ activeStore=store;outsideStorePosition.copy(player.position);outsideStoreHeading=heading;insideStore=true;interiorDoor.rotation.y=Math.PI/2;
  player.position.set(0,-220,4.45);player.rotation.y=0;heading=0;velocity.set(0,0,0);
  $('district').textContent=store.name;$('mapbox').style.display='none';$('mode').textContent='IN STORE';$('interactBtn').textContent='EXIT';
  $('prompt').innerHTML='<b>E / EXIT</b> · 가게 밖으로 나가기';$('prompt').style.display='block';say(store.name+'에 입장했습니다');
 }
 function leaveStore(){
- insideStore=false;player.position.copy(outsideStorePosition);heading=outsideStoreHeading;player.rotation.y=heading;velocity.set(0,0,0);
+ insideStore=false;nearCounter=false;interiorDoor.rotation.y=0;player.position.copy(outsideStorePosition);heading=outsideStoreHeading;player.rotation.y=heading;velocity.set(0,0,0);
  $('mapbox').style.display='block';$('mode').textContent='ON FOOT';$('interactBtn').textContent='ENTER';$('prompt').style.display='none';say('가게에서 나왔습니다');activeStore=null;
 }
 const clockObj=new THREE.Clock();
@@ -368,7 +368,7 @@ function update(dt){
  if(insideStore){$('district').textContent=activeStore.name}else{$('district').textContent=(localX<130&&localZ<130?'CENTRAL DOWNTOWN':localX>LIMIT-130?'WATERFRONT DISTRICT':'MIDTOWN DISTRICT')}
  nearbyStore=null;let nearestDistance=Infinity;
  if(!driving&&!insideStore){for(const store of storefronts){const d=player.position.distanceTo(store.position);if(d<nearestDistance){nearestDistance=d;nearbyStore=store}}}
- if(insideStore){$('prompt').style.display='block';$('interactBtn').textContent='EXIT'}
+ if(insideStore){nearCounter=Math.hypot(player.position.x,player.position.z+2.4)<2.8;if(nearCounter){$('prompt').innerHTML='<b>E / TALK</b> · 직원과 대화하기';$('interactBtn').textContent='TALK'}else{$('prompt').innerHTML='<b>E / EXIT</b> · 가게 밖으로 나가기';$('interactBtn').textContent='EXIT'}$('prompt').style.display='block'}
  else if(nearbyStore&&nearestDistance<6.5){$('prompt').innerHTML='<b>E / ENTER</b> · '+nearbyStore.name+' 입장';$('prompt').style.display='block';$('interactBtn').textContent='SHOP'}
  else if(!driving&&player.position.distanceTo(car.position)<5.2){$('prompt').innerHTML='<b>E / ENTER</b> · 차량 탑승';$('prompt').style.display='block';$('interactBtn').textContent='CAR'}
  else{$('prompt').style.display='none';$('interactBtn').textContent=driving?'EXIT':'ENTER'}
