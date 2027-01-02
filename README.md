@@ -25,7 +25,8 @@ Install Node.js 22+, then run `npm install`, `npm run dev`. The production web b
 - Procedurally generated multi-block city grid, roads, sidewalks, buildings, windows, trees and street lights
 - Waterfront / ocean boundary
 - Third-person character movement and sprinting
-- Drivable player car with acceleration, steering and braking
+- Drivable player car with acceleration, steering, braking and building collision
+- Player movement with building collision boundaries
 - Ambient traffic vehicles
 - Responsive HUD, minimap, district label and mobile touch controls
 - Mobile graphics preset: reduced pixel ratio, disabled real-time shadows on touch devices, lower-detail tree geometry and reduced ambient traffic on low-end phones
