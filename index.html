@@ -744,7 +744,7 @@ function installDetailedPedestrianModels(gltfs,isFallback=false){
  }
  pedestrianAssetsReady=true;
 }
-Promise.all(pedestrianAssetPaths.map(path=>pedestrianLoader.loadAsync(path))).then(gltfs=>{
+Promise.all(pedestrianAssetPaths.slice(0,detailedPedestrianLimit).map(path=>pedestrianLoader.loadAsync(path))).then(gltfs=>{
  installDetailedPedestrianModels(gltfs,false);
 }).catch(error=>{
  console.warn('PaceCity detailed MakeHuman citizens unavailable; using CC0 fallback models:',error);
