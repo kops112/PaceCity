@@ -3,7 +3,7 @@
 PaceCity is a browser-based, landscape-friendly 3D open-world prototype built with Three.js.
 
 ## Run
-Install Node.js 24+, then run `npm install`, `npm run dev`. The production web bundle is created with `npm run build` in `dist/`. Three.js is bundled locally by Vite.
+Install Node.js 22+, then run `npm install`, `npm run dev`. The production web bundle is created with `npm run build` in `dist/`. Three.js is bundled locally by Vite.
 
 ## Controls
 ### Keyboard / mouse
@@ -39,9 +39,9 @@ This is the first playable foundation, not a finished AAA production. Next miles
 
 ## Android APK
 
-PaceCity uses Capacitor 9. Push a change to main (or run the workflow manually) to trigger the GitHub Actions Android build. Open the repository's Actions tab, select "Build PaceCity Android APK", then download the "PaceCity-debug-apk" artifact. The artifact contains a debug APK for device testing; a store-ready release APK/AAB still needs a signing key and release configuration.
+PaceCity uses Capacitor 8. Push a change to main (or run the workflow manually) to trigger the GitHub Actions Android build. Open the repository's Actions tab, select "Build PaceCity Android APK", then download the "PaceCity-debug-apk" artifact. The artifact contains a debug APK for device testing; a store-ready release APK/AAB still needs a signing key and release configuration.
 
-The generated Android app is locked to landscape orientation. Build locally after Android Studio and Android SDK are installed with Node.js 24+: run `npm install`, `npm run build`, `npx cap add android`, `node scripts/configure-android.mjs`, `npx cap sync android`, then `cd android && ./gradlew assembleDebug`.
+The generated Android app is locked to landscape orientation. Build locally after Android Studio and Android SDK are installed with Node.js 22+: run `npm install`, `npm run build`, `npx cap add android`, `node scripts/configure-android.mjs`, `npx cap sync android`, then `cd android && ./gradlew assembleDebug`.
 
 ## Free asset policy
 
