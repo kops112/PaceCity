@@ -238,9 +238,9 @@ const clothingPalette=[0x344b61,0x6c5546,0x526b58,0x7b3f42,0x50545d,0x9a886d,0x3
 for(let n=0;n<pedestrianCount;n++){
  const bi=Math.floor(Math.random()*GRID*2)-GRID,bj=Math.floor(Math.random()*GRID*2)-GRID;
  const cx=(bi+.5)*ROAD_SPACING,cz=(bj+.5)*ROAD_SPACING,edge=BLOCK*.5-4;
- const route=[new THREE.Vector3(cx-edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz+edge),new THREE.Vector3(cx-edge,0,cz+edge)];
+ const sidewalkRoute=[new THREE.Vector3(cx-edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz+edge),new THREE.Vector3(cx-edge,0,cz+edge)];
  const crossing=n%5===0&&trafficSignals.length>0,crossingSignal=crossing?trafficSignals[Math.floor(Math.random()*trafficSignals.length)]:null,crossingAxis=crossing?(Math.random()<.5?'x':'z'):null;
- const route=crossing?(crossingAxis==='x'?[new THREE.Vector3(crossingSignal.x-12,0,crossingSignal.z),new THREE.Vector3(crossingSignal.x+12,0,crossingSignal.z)]:[new THREE.Vector3(crossingSignal.x,0,crossingSignal.z-12),new THREE.Vector3(crossingSignal.x,0,crossingSignal.z+12)]):[new THREE.Vector3(cx-edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz+edge),new THREE.Vector3(cx-edge,0,cz+edge)];
+ const route=crossing?(crossingAxis==='x'?[new THREE.Vector3(crossingSignal.x-12,0,crossingSignal.z),new THREE.Vector3(crossingSignal.x+12,0,crossingSignal.z)]:[new THREE.Vector3(crossingSignal.x,0,crossingSignal.z-12),new THREE.Vector3(crossingSignal.x,0,crossingSignal.z+12)]):sidewalkRoute;
  const start=Math.floor(Math.random()*route.length),bodyIndex=n;
  pedestrians.push({position:route[start].clone(),route,waypoint:(start+1)%route.length,speed:crossing?2.05+Math.random()*.25:1.05+Math.random()*.55,heading:0,phase:Math.random()*Math.PI*2,wait:Math.random()*1.5,bodyIndex,crossing,crossingSignal,crossingAxis});
  pedBodies.setColorAt(n,new THREE.Color(clothingPalette[n%clothingPalette.length]));
