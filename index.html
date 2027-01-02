@@ -157,7 +157,7 @@ const buildingColliders=[];
 const renderChunks=new Map();
 function getRenderChunk(i,j){const gx=Math.floor((i+GRID)/10),gz=Math.floor((j+GRID)/10),key=gx+','+gz,startX=gx*10-GRID,startZ=gz*10-GRID,countX=Math.min(10,GRID*2+1-gx*10),countZ=Math.min(10,GRID*2+1-gz*10),spacing=BLOCK+ROAD;if(!renderChunks.has(key))renderChunks.set(key,{centerX:(startX+countX/2)*spacing,centerZ:(startZ+countZ/2)*spacing,buildings:Array.from({length:6},()=>[]),roofs:[],windows:[],facadePillars:[],facadeBands:[],roofRims:[],trunks:[],crowns:[],lodMeshes:[]});return renderChunks.get(key)}
 const collisionBuckets=new Map();
-const storefronts=[];
+const storefronts=[],storefrontSignMatrices=[];
 const shopNames=['HARBOR CAFE','CITY MARKET','NORTHSIDE COFFEE','METRO STORE','GREEN CORNER','PACE DINER'];
 const storefrontFrameMat=mat(0x172630,.48,.35),storefrontGlassMat=new THREE.MeshStandardMaterial({color:0x5c9da8,metalness:.35,roughness:.22,transparent:true,opacity:.82});
 const instanceDummy=new THREE.Object3D();
@@ -221,6 +221,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
    cube(city,boxGeo,storefrontFrameMat,cx+aw*.34,1.55,frontZ+.13,.12,3.1,.22);
    cube(city,boxGeo,storefrontGlassMat,cx,1.48,frontZ+.14,aw*.64,2.85,.08);
    const name=shopNames[storefronts.length%shopNames.length];
+   instanceDummy.position.set(cx,3.45,frontZ+.22);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(aw,.68,.22);instanceDummy.updateMatrix();storefrontSignMatrices.push({matrix:instanceDummy.matrix.clone(),color:[0x1e6570,0x9a6236,0x365c82,0x4d704d,0x76517d,0x9a493d][storefronts.length%6]});
    storefronts.push({name,position:new THREE.Vector3(cx,0,frontZ+4),buildingCenter:new THREE.Vector3(cx,0,cz)});
   }
  }
@@ -243,6 +244,13 @@ for(const chunk of renderChunks.values()){
  if(chunk.windows.length){const mesh=new THREE.InstancedMesh(windowGeo,windowMat,chunk.windows.length);chunk.windows.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:760})}
  if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
  if(chunk.crowns.length){const mesh=new THREE.InstancedMesh(treeCrownGeo,treeMat,chunk.crowns.length);chunk.crowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
+}
+// One instanced sign panel per storefront; color-coded shop identities avoid extra draw calls.
+if(storefrontSignMatrices.length){
+ const signMat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.22,roughness:.38,emissive:0x14252b,emissiveIntensity:.35});
+ const signs=new THREE.InstancedMesh(boxGeo,signMat,storefrontSignMatrices.length);
+ storefrontSignMatrices.forEach((item,i)=>{signs.setMatrixAt(i,item.matrix);signs.setColorAt(i,new THREE.Color(item.color))});
+ signs.instanceMatrix.needsUpdate=true;if(signs.instanceColor)signs.instanceColor.needsUpdate=true;signs.computeBoundingSphere();city.add(signs);
 }
 // waterfront promenade and piers
 for(let x=-LIMIT;x<=LIMIT;x+=120){cube(city,boxGeo,sideMat,x,.1,LIMIT+30,72,.35,12);}
