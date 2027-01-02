@@ -88,6 +88,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+(async()=>{
 const $=id=>document.getElementById(id), game=$('game');
 const setLoadProgress=(value,note)=>{$('progress').style.width=Math.max(0,Math.min(100,value))+'%';$('loadnote').textContent=note};
 const nextBuildFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
@@ -1247,5 +1248,6 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 addEventListener('pointerup',()=>{runTouch=false;keys.Space=false});addEventListener('pointercancel',()=>{runTouch=false;keys.Space=false});
 // Pause GPU/CPU work in the background and reset held controls before resuming.
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRenderLoop();runTouch=false;joy.x=0;joy.y=0;Object.keys(keys).forEach(k=>keys[k]=false)}else{perfWindowStart=performance.now();perfFrameCount=0;startRenderLoop()}});
+})().catch(error=>{console.error('PaceCity initialization failed:',error);const note=document.getElementById('loadnote');if(note)note.textContent='게임 초기화 오류 · 새로고침해 주세요';const bar=document.getElementById('progress');if(bar)bar.style.background='#d65b5b'});
 </script>
 </body></html>
