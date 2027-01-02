@@ -125,8 +125,10 @@ for(let i=-GRID;i<=GRID;i++){
 const treeMat=mat(0x315d43),trunkMat=mat(0x594638),lampMat=new THREE.MeshStandardMaterial({color:0xffe1a1,emissive:0xffc66b,emissiveIntensity:1.3});
 // Repeated city details are batched into instanced meshes to reduce draw calls.
 const treeTrunkGeo=new THREE.CylinderGeometry(.35,.5,4,7),treeCrownGeo=new THREE.IcosahedronGeometry(3.1,mobileProfile?0:1);
-const treeTrunkMatrices=[],treeCrownMatrices=[],windowMatrices=[],buildingColliders=[];
-const buildingMatrices=Array.from({length:6},()=>[]),roofMatrices=[];
+const buildingColliders=[];
+// Large spatial chunks allow the camera frustum to skip whole city sections.
+const renderChunks=new Map();
+function getRenderChunk(i,j){const key=Math.floor((i+GRID)/10)+','+Math.floor((j+GRID)/10);if(!renderChunks.has(key))renderChunks.set(key,{buildings:Array.from({length:6},()=>[]),roofs:[],windows:[],trunks:[],crowns:[]});return renderChunks.get(key)}
 const collisionBuckets=new Map();
 const storefronts=[];
 const shopNames=['HARBOR CAFE','CITY MARKET','NORTHSIDE COFFEE','METRO STORE','GREEN CORNER','PACE DINER'];
@@ -135,6 +137,7 @@ const instanceDummy=new THREE.Object3D();
 const windowGeo=new THREE.BoxGeometry(1.65,2.1,.06);
 const windowMat=new THREE.MeshStandardMaterial({color:0x253d4b,metalness:.45,roughness:.28,emissive:0x172b38,emissiveIntensity:.22});
 for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
+ const renderChunk=getRenderChunk(i,j);
  const blockX=(i+.5)*(BLOCK+ROAD),blockZ=(j+.5)*(BLOCK+ROAD);
  // Four tightly packed building plots per city block, leaving only narrow service alleys.
  const palette=[0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692];
@@ -144,8 +147,8 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   const h=mobileProfile?22+Math.random()*76:22+Math.random()*112;
   const paletteIndex=Math.floor(Math.random()*palette.length);
   instanceDummy.position.set(cx,h/2,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w,h,d);instanceDummy.updateMatrix();
-  buildingMatrices[paletteIndex].push(instanceDummy.matrix.clone());
-  instanceDummy.position.set(cx,h+.28,cz);instanceDummy.scale.set(w+1,.56,d+1);instanceDummy.updateMatrix();roofMatrices.push(instanceDummy.matrix.clone());
+  renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+  instanceDummy.position.set(cx,h+.28,cz);instanceDummy.scale.set(w+1,.56,d+1);instanceDummy.updateMatrix();renderChunk.roofs.push(instanceDummy.matrix.clone());
   const collider={minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2};buildingColliders.push(collider);
   const cellKey=i+','+j;if(!collisionBuckets.has(cellKey))collisionBuckets.set(cellKey,[]);collisionBuckets.get(cellKey).push(collider);
   // Dense, four-sided window grids; all windows share one instanced draw call.
@@ -155,7 +158,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
    for(let c=0;c<frontCols;c+=2){
     const offset=-w/2+2.5+c*(w-5)/Math.max(1,frontCols-1);
     for(const side of [-1,1]){
-     instanceDummy.position.set(cx+offset,wy,cz+side*(d/2+.045));instanceDummy.rotation.set(0,side===1?0:Math.PI,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();windowMatrices.push(instanceDummy.matrix.clone());
+     instanceDummy.position.set(cx+offset,wy,cz+side*(d/2+.045));instanceDummy.rotation.set(0,side===1?0:Math.PI,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();renderChunk.windows.push(instanceDummy.matrix.clone());
     }
    }
    for(let c=0;c<sideCols;c+=2){
@@ -180,23 +183,20 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  // Street trees stay on block corners, keeping sidewalks readable between dense plots.
  for(const sx of [-1,1])for(const sz of [-1,1]){
   const tx=blockX+sx*43,tz=blockZ+sz*43;
-  instanceDummy.position.set(tx,2,tz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(.72,1,.72);instanceDummy.updateMatrix();treeTrunkMatrices.push(instanceDummy.matrix.clone());
-  instanceDummy.position.set(tx,5.3,tz);instanceDummy.scale.set(.82,1,.82);instanceDummy.updateMatrix();treeCrownMatrices.push(instanceDummy.matrix.clone());
+  instanceDummy.position.set(tx,2,tz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(.72,1,.72);instanceDummy.updateMatrix();renderChunk.trunks.push(instanceDummy.matrix.clone());
+  instanceDummy.position.set(tx,5.3,tz);instanceDummy.scale.set(.82,1,.82);instanceDummy.updateMatrix();renderChunk.crowns.push(instanceDummy.matrix.clone());
  }
 }
-// Upload the dense city blocks as instanced geometry to keep draw calls low on phones.
+// Chunked instancing: Three.js frustum-culls each spatial section independently.
 const buildingMat=new THREE.MeshStandardMaterial({color:0xffffff,map:facadeTexture,roughness:.82,metalness:.06});
-for(let p=0;p<buildingMatrices.length;p++){
- if(!buildingMatrices[p].length)continue;
- const buildings=new THREE.InstancedMesh(boxGeo,buildingMat,buildingMatrices[p].length);
- buildings.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(buildingMatrices[p].length*3),3);
- buildingMatrices[p].forEach((m,i)=>{buildings.setMatrixAt(i,m);buildings.setColorAt(i,new THREE.Color([0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692][p]))});
- buildings.instanceMatrix.needsUpdate=true;buildings.instanceColor.needsUpdate=true;buildings.castShadow=!mobileProfile;buildings.receiveShadow=true;city.add(buildings);
+const roofMat=mat(0x303c43,.9);
+for(const chunk of renderChunks.values()){
+ for(let p=0;p<chunk.buildings.length;p++)if(chunk.buildings[p].length){const data=chunk.buildings[p],mesh=new THREE.InstancedMesh(boxGeo,buildingMat,data.length);mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(data.length*3),3);data.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new THREE.Color([0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692][p]))});mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobileProfile;mesh.receiveShadow=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.roofs.length){const mesh=new THREE.InstancedMesh(boxGeo,roofMat,chunk.roofs.length);chunk.roofs.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.windows.length){const mesh=new THREE.InstancedMesh(windowGeo,windowMat,chunk.windows.length);chunk.windows.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.crowns.length){const mesh=new THREE.InstancedMesh(treeCrownGeo,treeMat,chunk.crowns.length);chunk.crowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
 }
-if(roofMatrices.length){const roofs=new THREE.InstancedMesh(boxGeo,mat(0x303c43,.9),roofMatrices.length);roofMatrices.forEach((m,i)=>roofs.setMatrixAt(i,m));roofs.instanceMatrix.needsUpdate=true;city.add(roofs)}
-if(windowMatrices.length){const windows=new THREE.InstancedMesh(windowGeo,windowMat,windowMatrices.length);windowMatrices.forEach((m,i)=>windows.setMatrixAt(i,m));windows.instanceMatrix.needsUpdate=true;windows.computeBoundingSphere();city.add(windows)}
-if(treeTrunkMatrices.length){const trunks=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,treeTrunkMatrices.length);treeTrunkMatrices.forEach((m,i)=>trunks.setMatrixAt(i,m));trunks.instanceMatrix.needsUpdate=true;city.add(trunks)}
-if(treeCrownMatrices.length){const crowns=new THREE.InstancedMesh(treeCrownGeo,treeMat,treeCrownMatrices.length);treeCrownMatrices.forEach((m,i)=>crowns.setMatrixAt(i,m));crowns.instanceMatrix.needsUpdate=true;city.add(crowns)}
 // waterfront promenade and piers
 for(let x=-LIMIT;x<=LIMIT;x+=120){cube(city,boxGeo,sideMat,x,.1,LIMIT+30,72,.35,12);}
 // Streetlights are instanced to keep mobile draw calls low.
