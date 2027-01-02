@@ -29,14 +29,16 @@ async function emitRemote(plugin, url, fileName) {
 const KIT = 'https://raw.githubusercontent.com/autowarefoundation/auto_e2e/75e48cbe0302f60938a88083a0467e656c204b0f/Tools/DataModelConsole/web/public/assets/semantic-occupancy/kenney-car-kit/';
 // High-poly player car, CC BY 4.0 (credit required).
 const HERO = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/44b6f9bdb08a5b16e92b91857ec3c87de9401dfa/Models/CarConcept/glTF-Binary/CarConcept.glb';
+// Poly Haven HDRI (CC0).
+const SKY = 'https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/textures/equirectangular/blouberg_sunrise_2_1k.hdr';
 
 const vehicles = {
   name: 'pacecity-vehicles',
   transformIndexHtml: {
     order: 'pre',
     handler: html => html
-      .replace("import * as THREE from 'three';", "$&\nimport { upgradeCars } from '/src/vehicles.js';\nimport { upgradeHeroCar } from '/src/hero-car.js';")
-      .replace('setLoadProgress(100,', 'upgradeCars(traffic);\nupgradeHeroCar(car,renderer);\n$&')
+      .replace("import * as THREE from 'three';", "$&\nimport { upgradeCars } from '/src/vehicles.js';\nimport { upgradeHeroCar } from '/src/hero-car.js';\nimport { addHdriSky } from '/src/hdri-sky.js';")
+      .replace('setLoadProgress(100,', 'upgradeCars(traffic);\nupgradeHeroCar(car,renderer);\naddHdriSky(car);\n$&')
       .replace('</body>', '<div style="position:fixed;left:6px;bottom:2px;font:9px sans-serif;color:#fff8;pointer-events:none;z-index:99">Car Concept © Eric Chadwick / DGG, CC BY 4.0</div>\n$&')
   },
   async generateBundle() {
@@ -44,6 +46,7 @@ const vehicles = {
       await emitRemote(this, KIT + file, `assets/vehicles/${file}`);
     }
     await emitRemote(this, HERO, 'assets/hero/CarConcept.glb');
+    await emitRemote(this, SKY, 'assets/sky/sky.hdr');
   }
 };
 
