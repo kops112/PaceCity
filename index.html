@@ -688,42 +688,50 @@ const pedLegs=new THREE.InstancedMesh(pedestrianLegGeo,pedestrianLegMat,pedestri
 [pedBodies,pedHeads,pedArms,pedLegs].forEach(m=>{m.frustumCulled=false;m.castShadow=false;scene.add(m)});
 const detailedPedestrianLimit=lowEndProfile?2:(mobileProfile?3:5);
 const pedestrianAssetPaths=[
+ 'assets/characters/pacecity_citizen_01.glb',
+ 'assets/characters/pacecity_citizen_02.glb',
+ 'assets/characters/pacecity_citizen_03.glb',
+ 'assets/characters/pacecity_citizen_04.glb',
+ 'assets/characters/pacecity_citizen_05.glb'
+];
+const pedestrianFallbackPaths=[
  'assets/characters/quaternius_male_casual.gltf',
  'assets/characters/quaternius_male_hoodie.gltf',
  'assets/characters/quaternius_female_casual.gltf',
  'assets/characters/quaternius_female_formal.gltf'
 ];
-const pedestrianSkinPalette=[0xf3c9a8,0xdba77f,0xc58b65,0xa96f4e,0x805039,0x59382c];
-const pedestrianHairPalette=[0x211b19,0x493126,0x77533b,0xc4a16a,0x9b4f32,0x92908b];
-const pedestrianClothesPalette=[0x31536b,0x7a3941,0x496b58,0x6b5a83,0xc17c39,0x3d454d,0x8a765e,0x2c6970];
+const fallbackSkinPalette=[0xf3c9a8,0xdba77f,0xc58b65,0xa96f4e,0x805039,0x59382c];
+const fallbackHairPalette=[0x211b19,0x493126,0x77533b,0xc4a16a,0x9b4f32,0x92908b];
+const fallbackClothesPalette=[0x31536b,0x7a3941,0x496b58,0x6b5a83,0xc17c39,0x3d454d,0x8a765e,0x2c6970];
 const detailedPedestrianSlots=[];
 let pedestrianAssetsReady=false,pedestrianAssignClock=0;
 const pedestrianLoader=new GLTFLoader();
-Promise.all(pedestrianAssetPaths.map(path=>pedestrianLoader.loadAsync(path))).then(gltfs=>{
+function installDetailedPedestrianModels(gltfs,isFallback=false){
+ const targetHeights=[1.67,1.76,1.72,1.63,1.80];
  for(let i=0;i<detailedPedestrianLimit;i++){
   const source=gltfs[i%gltfs.length],root=new THREE.Group();
   const model=SkeletonUtils.clone(source.scene);
-  const skin=pedestrianSkinPalette[Math.floor(Math.random()*pedestrianSkinPalette.length)];
-  const hair=pedestrianHairPalette[Math.floor(Math.random()*pedestrianHairPalette.length)];
-  const clothes=pedestrianClothesPalette[Math.floor(Math.random()*pedestrianClothesPalette.length)];
-  const age=Math.random()<.2?'older':(Math.random()<.5?'young-adult':'adult');
+  const skin=fallbackSkinPalette[i%fallbackSkinPalette.length];
+  const hair=fallbackHairPalette[(i*3)%fallbackHairPalette.length];
+  const clothes=fallbackClothesPalette[(i*5)%fallbackClothesPalette.length];
   model.traverse(node=>{
    if(!node.isMesh)return;
    node.castShadow=false;node.receiveShadow=false;node.frustumCulled=true;
-   const recolor=m=>{
-    if(!m||!m.color)return m;
-    const c=m.clone(),name=(c.name||'').toLowerCase();
-    if(name.includes('skin'))c.color.setHex(name.includes('darker')?new THREE.Color(skin).multiplyScalar(.78).getHex():skin);
-    else if(name.includes('hair')||name.includes('eyebrow'))c.color.setHex(age==='older'&&Math.random()<.65?0x99958c:hair);
-    else if(!name.includes('eye'))c.color.setHex(clothes);
-    return c;
-   };
-   node.material=Array.isArray(node.material)?node.material.map(recolor):recolor(node.material);
+   if(isFallback&&node.material){
+    const recolor=m=>{
+     if(!m||!m.color)return m;
+     const c=m.clone(),name=(c.name||'').toLowerCase();
+     if(!c.map&&name.includes('skin'))c.color.setHex(skin);
+     else if(!c.map&&(name.includes('hair')||name.includes('eyebrow')))c.color.setHex(hair);
+     else if(!c.map&&!name.includes('eye'))c.color.setHex(clothes);
+     return c;
+    };
+    node.material=Array.isArray(node.material)?node.material.map(recolor):recolor(node.material);
+   }
   });
   model.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(model),height=Math.max(.01,bounds.max.y-bounds.min.y);
-  const targetHeight=age==='older'?1.64:(age==='young-adult'?1.72:1.69);
-  const scale=targetHeight/height;
+  const scale=THREE.MathUtils.clamp(targetHeights[i%targetHeights.length]/height,.92,1.08);
   model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
   root.add(model);root.visible=false;scene.add(root);
   const mixer=new THREE.AnimationMixer(model);
@@ -732,10 +740,18 @@ Promise.all(pedestrianAssetPaths.map(path=>pedestrianLoader.loadAsync(path))).th
   const idle=idleClip?mixer.clipAction(idleClip):null,walk=walkClip?mixer.clipAction(walkClip):null;
   if(idle){idle.play();idle.enabled=true}
   if(walk){walk.play();walk.enabled=true;walk.weight=0}
-  detailedPedestrianSlots.push({root,mixer,idle,walk,current:'idle',pedIndex:-1});
+  detailedPedestrianSlots.push({root,mixer,idle,walk,current:'idle',pedIndex:-1,eyeLeft:model.getObjectByName('LeftEye'),eyeRight:model.getObjectByName('RightEye'),eyePhase:Math.random()*Math.PI*2});
  }
  pedestrianAssetsReady=true;
-}).catch(error=>{console.warn('PaceCity pedestrian asset fallback:',error)});
+}
+Promise.all(pedestrianAssetPaths.map(path=>pedestrianLoader.loadAsync(path))).then(gltfs=>{
+ installDetailedPedestrianModels(gltfs,false);
+}).catch(error=>{
+ console.warn('PaceCity detailed MakeHuman citizens unavailable; using CC0 fallback models:',error);
+ Promise.all(pedestrianFallbackPaths.map(path=>pedestrianLoader.loadAsync(path))).then(gltfs=>{
+  installDetailedPedestrianModels(gltfs,true);
+ }).catch(fallbackError=>console.warn('PaceCity pedestrian model fallback unavailable:',fallbackError));
+});
 function updateDetailedPedestrians(dt,playerPosition){
  if(!pedestrianAssetsReady||!playerPosition)return;
  pedestrianAssignClock-=dt;
@@ -762,6 +778,10 @@ function updateDetailedPedestrians(dt,playerPosition){
    }
   }
   slot.mixer.update(dt);
+  if(slot.eyeLeft&&slot.eyeRight){
+   const gaze=Math.sin(clock*.62+slot.eyePhase)*.035;
+   slot.eyeLeft.rotation.y=gaze;slot.eyeRight.rotation.y=gaze;
+  }
   pedDummy.position.set(0,-1000,0);pedDummy.scale.set(0,0,0);pedDummy.rotation.set(0,0,0);pedDummy.updateMatrix();
   pedBodies.setMatrixAt(slot.pedIndex,pedDummy.matrix);pedHeads.setMatrixAt(slot.pedIndex,pedDummy.matrix);
   for(let side=0;side<2;side++){pedArms.setMatrixAt(slot.pedIndex*2+side,pedDummy.matrix);pedLegs.setMatrixAt(slot.pedIndex*2+side,pedDummy.matrix)}
