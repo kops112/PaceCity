@@ -99,9 +99,55 @@ function makeSurfaceTexture(base,variation,detail){
 const asphaltTexture=makeSurfaceTexture([38,46,51],42,'asphalt');
 const concreteTexture=makeSurfaceTexture([83,100,92],28,'concrete');
 const facadeTexture=makeSurfaceTexture([178,183,178],24,'facade');
-const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:concreteTexture,roughness:.98});
-const roadMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,roughness:.96});
-const sideMat=mat(0x92999a),lineMat=mat(0xe8dfc8),glassMat=new THREE.MeshStandardMaterial({color:0x182b3a,metalness:.55,roughness:.2}),waterMat=new THREE.MeshStandardMaterial({color:0x1e607a,metalness:.45,roughness:.23});
+
+// Lightweight procedural PBR detail maps. These are generated locally at startup,
+// so the Android build has no external texture/CDN dependency.
+function makeSurfacePBRMaps(kind,size=256){
+ const height=new Float32Array(size*size),rough=new Uint8Array(size*size);
+ let seed=kind==='asphalt'?1729:kind==='concrete'?2718:3141;
+ const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x,n=rand();
+  let h=(n-.5)*(kind==='asphalt'?.24:.14);
+  if(kind==='facade'){
+   const panel=(x%64<2||y%64<2)?-.16:0;
+   h+=panel+(rand()-.5)*.035;
+  }else if(kind==='concrete'){
+   h+=(Math.sin(x*.19+y*.07)+Math.cos(y*.17-x*.05))*.025;
+  }else{
+   h+=(rand()-.5)*.12;
+  }
+  height[i]=h;
+  rough[i]=Math.max(0,Math.min(255,kind==='asphalt'?218+rand()*34:kind==='concrete'?178+rand()*66:142+rand()*78));
+ }
+ const normalCanvas=document.createElement('canvas');normalCanvas.width=normalCanvas.height=size;
+ const nctx=normalCanvas.getContext('2d'),nimg=nctx.createImageData(size,size);
+ const strength=kind==='asphalt'?2.8:kind==='concrete'?2.0:1.35;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x,l=y*size+(x+size-1)%size,r=y*size+(x+1)%size;
+  const u=((y+size-1)%size)*size+x,d=((y+1)%size)*size+x;
+  let nx=-(height[r]-height[l])*strength,ny=-(height[d]-height[u])*strength,nz=1;
+  const inv=1/Math.hypot(nx,ny,nz);nx*=inv;ny*=inv;nz*=inv;
+  const o=i*4;nimg.data[o]=Math.round((nx*.5+.5)*255);nimg.data[o+1]=Math.round((ny*.5+.5)*255);nimg.data[o+2]=Math.round((nz*.5+.5)*255);nimg.data[o+3]=255;
+ }
+ nctx.putImageData(nimg,0,0);
+ const roughCanvas=document.createElement('canvas');roughCanvas.width=roughCanvas.height=size;
+ const rctx=roughCanvas.getContext('2d'),rimg=rctx.createImageData(size,size);
+ for(let i=0;i<rough.length;i++){const o=i*4;rimg.data[o]=rimg.data[o+1]=rimg.data[o+2]=rough[i];rimg.data[o+3]=255}
+ rctx.putImageData(rimg,0,0);
+ const normalMap=new THREE.CanvasTexture(normalCanvas),roughnessMap=new THREE.CanvasTexture(roughCanvas);
+ for(const t of [normalMap,roughnessMap]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter}
+ return {normalMap,roughnessMap};
+}
+const asphaltPBR=makeSurfacePBRMaps('asphalt'),concretePBR=makeSurfacePBRMaps('concrete'),facadePBR=makeSurfacePBRMaps('facade');
+const waterNormalCanvas=document.createElement('canvas');waterNormalCanvas.width=waterNormalCanvas.height=128;
+const waterCtx=waterNormalCanvas.getContext('2d'),waterImage=waterCtx.createImageData(128,128);
+for(let y=0;y<128;y++)for(let x=0;x<128;x++){const o=(y*128+x)*4;const wave=Math.sin(x*.22+Math.sin(y*.11)*2)*.5+Math.cos(y*.19-x*.07)*.5;waterImage.data[o]=Math.round(128+wave*22);waterImage.data[o+1]=Math.round(128+Math.cos(x*.13+y*.17)*18);waterImage.data[o+2]=248;waterImage.data[o+3]=255}
+waterCtx.putImageData(waterImage,0,0);
+const waterNormalTexture=new THREE.CanvasTexture(waterNormalCanvas);waterNormalTexture.wrapS=waterNormalTexture.wrapT=THREE.RepeatWrapping;waterNormalTexture.repeat.set(18,18);waterNormalTexture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:concreteTexture,normalMap:concretePBR.normalMap,roughnessMap:concretePBR.roughnessMap,normalScale:new THREE.Vector2(.42,.42),roughness:.98});
+const roadMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,normalMap:asphaltPBR.normalMap,roughnessMap:asphaltPBR.roughnessMap,normalScale:new THREE.Vector2(.58,.58),roughness:.96});
+const sideMat=mat(0x92999a),lineMat=mat(0xe8dfc8),glassMat=new THREE.MeshStandardMaterial({color:0x182b3a,metalness:.55,roughness:.2}),waterMat=new THREE.MeshStandardMaterial({color:0x1e607a,metalness:.24,roughness:.28,normalMap:waterNormalTexture,normalScale:new THREE.Vector2(.22,.22)});
 const BLOCK=92, ROAD=18, GRID=9, LIMIT=GRID*(BLOCK+ROAD);
 const plane=new THREE.Mesh(new THREE.PlaneGeometry(2*LIMIT+500,2*LIMIT+500),groundMat);plane.rotation.x=-Math.PI/2;plane.position.y=-.12;plane.receiveShadow=true;scene.add(plane);
 const ocean=new THREE.Mesh(new THREE.PlaneGeometry(2*LIMIT+1800,2*LIMIT+1800),waterMat);ocean.rotation.x=-Math.PI/2;ocean.position.set(0,-.3,0);scene.add(ocean);
@@ -261,7 +307,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  }
 }
 // Chunked instancing: Three.js frustum-culls each spatial section independently.
-const buildingMat=new THREE.MeshStandardMaterial({color:0xffffff,map:facadeTexture,roughness:.82,metalness:.06});
+const buildingMat=new THREE.MeshStandardMaterial({color:0xffffff,map:facadeTexture,normalMap:facadePBR.normalMap,roughnessMap:facadePBR.roughnessMap,normalScale:new THREE.Vector2(.24,.24),roughness:.82,metalness:.06});
 const roofMat=mat(0x303c43,.9);
 for(const chunk of renderChunks.values()){
  for(let p=0;p<chunk.buildings.length;p++)if(chunk.buildings[p].length){const data=chunk.buildings[p],mesh=new THREE.InstancedMesh(boxGeo,buildingMat,data.length);mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(data.length*3),3);data.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new THREE.Color([0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692][p]))});mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobileProfile;mesh.receiveShadow=true;mesh.computeBoundingSphere();city.add(mesh)}
@@ -628,7 +674,10 @@ const clockObj=new THREE.Clock();
 let cityLodTimer=0;
 function updateCityLOD(dt){cityLodTimer-=dt;if(cityLodTimer>0)return;cityLodTimer=.35;const focus=driving?car.position:player.position;for(const chunk of renderChunks.values()){const dx=focus.x-chunk.centerX,dz=focus.z-chunk.centerZ,distance=Math.sqrt(dx*dx+dz*dz);for(const item of chunk.lodMeshes){const visible=distance<item.maxDistance;if(item.mesh.visible!==visible)item.mesh.visible=visible}}}
 function update(dt){
- clock+=dt;const forward=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)),right=new THREE.Vector3(forward.z,0,-forward.x);
+ clock+=dt;
+ // Slow dual-axis normal drift gives the ocean a moving surface without a heavy water shader.
+ waterNormalTexture.offset.x=(waterNormalTexture.offset.x+dt*.006)%1;
+ waterNormalTexture.offset.y=(waterNormalTexture.offset.y+dt*.003)%1;const forward=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)),right=new THREE.Vector3(forward.z,0,-forward.x);
  if(driving){
   let throttle=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
   if(mobileProfile&&Math.abs(joy.y)>.12)throttle=-joy.y;
