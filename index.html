@@ -213,7 +213,7 @@ function getRenderChunk(i,j){
    mixed:[0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692],
    residential:[0x9a9b91,0xb4aa98,0x7d8985,0x8c999b,0xa49b8c,0x697b80]
   };
-  renderChunks.set(key,{centerX,centerZ,district,palette:palettes[district],buildings:Array.from({length:6},()=>[]),roofs:[],landmarkCrowns:[],landmarkBases:[],residentialPorches:[],residentialPosts:[],rooftopHVAC:[],rooftopSolar:[],facilityGlass:[],facilityCanopies:[],facilityColumns:[],facilitySteps:[],facilitySignage:[],plazaPaving:[],plazaPlanters:[],plazaSeats:[],plazaBollards:[],windows:[],facadePillars:[],facadeBands:[],roofRims:[],balconies:[],roofPenthouses:[],roofTanks:[],roofSpines:[],trunks:[],crowns:[],lodMeshes:[]});
+  renderChunks.set(key,{centerX,centerZ,district,palette:palettes[district],buildings:Array.from({length:6},()=>[]),roofs:[],landmarkCrowns:[],landmarkBases:[],residentialPorches:[],residentialPosts:[],rooftopHVAC:[],rooftopSolar:[],parkLawns:[],parkPaths:[],parkBeds:[],parkBenches:[],parkTreeTrunks:[],parkRoundCrowns:[],parkConeCrowns:[],facilityGlass:[],facilityCanopies:[],facilityColumns:[],facilitySteps:[],facilitySignage:[],plazaPaving:[],plazaPlanters:[],plazaSeats:[],plazaBollards:[],windows:[],facadePillars:[],facadeBands:[],roofRims:[],balconies:[],roofPenthouses:[],roofTanks:[],roofSpines:[],trunks:[],crowns:[],lodMeshes:[]});
  }
  return renderChunks.get(key);
 }
@@ -237,6 +237,24 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  // Four tightly packed building plots per city block, leaving only narrow service alleys.
  const palette=renderChunk.palette;
  const district=renderChunk.district;
+ const pocketPark=district==='residential'&&((i*7+j*11+997)%19===0);
+ if(pocketPark){
+  pushStoreMatrix(renderChunk.parkLawns,blockX,.08,blockZ,66,.16,66);
+  pushStoreMatrix(renderChunk.parkPaths,blockX,.18,blockZ,3.4,.12,64);
+  pushStoreMatrix(renderChunk.parkPaths,blockX,.19,blockZ,64,.12,3.4);
+  for(const side of [-1,1]){
+   pushStoreMatrix(renderChunk.parkBeds,blockX+side*27,.42,blockZ,2.4,.7,16);
+   pushStoreMatrix(renderChunk.parkBeds,blockX,.42,blockZ+side*27,16,.7,2.4);
+   pushStoreMatrix(renderChunk.parkBenches,blockX+side*13,.72,blockZ+side*10,4.2,.28,.85);
+   pushStoreMatrix(renderChunk.parkBenches,blockX+side*13,1.18,blockZ+side*10-.36,4.2,.65,.18);
+  }
+  const parkTreeSpots=[[-23,-22],[23,-22],[-23,22],[23,22],[0,-25],[0,25]];
+  parkTreeSpots.forEach((spot,index)=>{
+   pushStoreMatrix(renderChunk.parkTreeTrunks,blockX+spot[0],2.3,blockZ+spot[1],.78,1.15,.78);
+   const crownList=index%3===0?renderChunk.parkConeCrowns:renderChunk.parkRoundCrowns;
+   pushStoreMatrix(crownList,blockX+spot[0],6.3,blockZ+spot[1],index%3===0?1.0:1.0,index%3===0?1.0:1.0,index%3===0?1.0:1.0);
+  });
+ }else{
  for(let row=0;row<2;row++)for(let col=0;col<2;col++){
   const cx=blockX+(col===0?-21.5:21.5),cz=blockZ+(row===0?-21.5:21.5);
   const w=39+Math.random()*2.5,d=39+Math.random()*2.5;
@@ -390,6 +408,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
    storefronts.push({name:shopNames[storefronts.length%shopNames.length],position:new THREE.Vector3(cx,0,frontZ+4),buildingCenter:new THREE.Vector3(cx,0,cz)});
   }
  }
+ }
  // Street trees stay on block corners, keeping sidewalks readable between dense plots.
  for(const sx of [-1,1])for(const sz of [-1,1]){
   const tx=blockX+sx*43,tz=blockZ+sz*43;
@@ -414,6 +433,14 @@ for(const chunk of renderChunks.values()){
  for(let p=0;p<chunk.buildings.length;p++)if(chunk.buildings[p].length){const data=chunk.buildings[p],mesh=new THREE.InstancedMesh(boxGeo,buildingMat,data.length);mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(data.length*3),3);data.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new THREE.Color(chunk.palette[p]))});mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobileProfile;mesh.receiveShadow=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?1350:1900})}
  if(chunk.rooftopHVAC.length){const hvacMat=mat(0x9aa4a5,.68,.32),mesh=new THREE.InstancedMesh(boxGeo,hvacMat,chunk.rooftopHVAC.length);chunk.rooftopHVAC.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?720:1120})}
  if(chunk.rooftopSolar.length){const solarMat=mat(0x24465d,.16,.72),mesh=new THREE.InstancedMesh(boxGeo,solarMat,chunk.rooftopSolar.length);chunk.rooftopSolar.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?760:1180})}
+ const addParkBatch=(field,geometry,material,maxDistance)=>{const data=chunk[field];if(!data.length)return;const mesh=new THREE.InstancedMesh(geometry,material,data.length);data.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?Math.min(maxDistance,650):maxDistance})};
+ addParkBatch('parkLawns',boxGeo,mat(0x52764b,.96),680);
+ addParkBatch('parkPaths',boxGeo,mat(0xb9b7a8,.92),620);
+ addParkBatch('parkBeds',boxGeo,mat(0x344c37,.98),620);
+ addParkBatch('parkBenches',boxGeo,mat(0x72543a,.72),480);
+ addParkBatch('parkTreeTrunks',treeTrunkGeo,mat(0x594638,.9),760);
+ addParkBatch('parkRoundCrowns',new THREE.SphereGeometry(2.8,8,6),mat(0x3d7048,.94),760);
+ addParkBatch('parkConeCrowns',new THREE.ConeGeometry(2.8,6,7),mat(0x315f43,.94),760);
  if(chunk.residentialPorches.length){const porchMat=mat(0x59696a,.58,.24),mesh=new THREE.InstancedMesh(boxGeo,porchMat,chunk.residentialPorches.length);chunk.residentialPorches.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?620:900})}
  if(chunk.residentialPosts.length){const postMat=mat(0xb1a58f,.72,.08),mesh=new THREE.InstancedMesh(boxGeo,postMat,chunk.residentialPosts.length);chunk.residentialPosts.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?620:900})}
  if(chunk.landmarkBases.length){const baseMat=mat(0x9aa9aa,.24,.68),mesh=new THREE.InstancedMesh(boxGeo,baseMat,chunk.landmarkBases.length);chunk.landmarkBases.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?1500:2050})}
