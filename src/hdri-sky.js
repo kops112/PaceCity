@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 // HDRI: Poly Haven "blouberg_sunrise_2" (CC0), mirrored in the three.js repository.
-// A camera-centred dome leaves scene.background untouched so the day/night colour still drives it.
+// Drawn right after the game's own sky dome (renderOrder -10); its fog colour drives day/night.
 export function addHdriSky(car) {
   let root = car;
   while (root.parent) root = root.parent;
@@ -31,16 +31,14 @@ export function addHdriSky(car) {
         }`
     }));
     dome.frustumCulled = false;
-    dome.renderOrder = -1000;
+    dome.renderOrder = -9;
     dome.onBeforeRender = (renderer, scene, camera) => {
       dome.position.setFromMatrixPosition(camera.matrixWorld);
       dome.updateMatrixWorld();
       dome.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, dome.matrixWorld);
-      const bg = scene.background;
-      if (bg?.isColor) {
-        uniforms.tint.value.copy(bg);
-        uniforms.day.value = THREE.MathUtils.smoothstep(bg.r * 0.21 + bg.g * 0.72 + bg.b * 0.07, 0.03, 0.3);
-      }
+      const fog = scene.fog.color;
+      uniforms.tint.value.copy(fog);
+      uniforms.day.value = THREE.MathUtils.smoothstep(fog.r * 0.21 + fog.g * 0.72 + fog.b * 0.07, 0.07, 0.4);
     };
     root.add(dome);
   }, undefined, error => console.warn('PaceCity HDRI sky unavailable:', error));
