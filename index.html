@@ -147,11 +147,114 @@ function makeCar(color=0x2e9b91){
 }
 const car=makeCar();car.position.set(6,0,8);scene.add(car);
 const traffic=[];
-for(let n=0;n<(lowEndProfile?10:(mobileProfile?16:26));n++){
- const c=makeCar([0xc0c4c2,0x355e8b,0xb6a17a,0x333a44,0x9b5144][n%5]);
- const row=Math.floor(Math.random()*GRID*2-GRID), lane=Math.random()<.5?-4:4;
- c.position.set(row*(BLOCK+ROAD)+lane,0,(Math.random()-.5)*LIMIT*1.7);
- c.rotation.y=Math.random()<.5?0:Math.PI;c.userData.traffic=true;c.userData.speed=5+Math.random()*6;scene.add(c);traffic.push(c);
+const ROAD_SPACING=BLOCK+ROAD;
+const trafficCount=lowEndProfile?8:(mobileProfile?14:22);
+const trafficColors=[0xc0c4c2,0x355e8b,0xb6a17a,0x333a44,0x9b5144,0x5c8c75];
+function trafficRotation(axis,dir){return axis==='z'?(dir>0?0:Math.PI):(dir>0?Math.PI/2:-Math.PI/2)}
+function spawnTrafficCar(n){
+ const c=makeCar(trafficColors[n%trafficColors.length]);
+ const axis=Math.random()<.78?'z':'x',dir=Math.random()<.5?1:-1;
+ const roadIndex=Math.floor(Math.random()*(GRID*2+1))-GRID;
+ const lane=3.4;
+ c.userData.traffic=true;c.userData.axis=axis;c.userData.dir=dir;c.userData.roadIndex=roadIndex;
+ c.userData.speed=7+Math.random()*5;c.userData.cruiseSpeed=c.userData.speed;c.userData.turnCooldown=2+Math.random()*3;
+ if(axis==='z'){c.position.set(roadIndex*ROAD_SPACING+(dir>0?-lane:lane),0,(Math.random()*2-1)*LIMIT); }
+ else{c.position.set((Math.random()*2-1)*LIMIT,0,roadIndex*ROAD_SPACING+(dir>0?lane:-lane));}
+ c.rotation.y=trafficRotation(axis,dir);scene.add(c);traffic.push(c);
+}
+for(let n=0;n<trafficCount;n++)spawnTrafficCar(n);
+// Pedestrians use four shared GPU-instanced body parts: the crowd stays animated
+// without adding a separate draw call for every limb of every person.
+const pedestrianCount=lowEndProfile?7:(mobileProfile?12:24);
+const pedestrianBodyGeo=new THREE.BoxGeometry(.48,.82,.28);
+const pedestrianHeadGeo=new THREE.SphereGeometry(.18,8,6);
+const pedestrianArmGeo=new THREE.BoxGeometry(.15,.62,.16);
+const pedestrianLegGeo=new THREE.BoxGeometry(.19,.68,.2);
+const pedestrianBodyMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.82});
+const pedestrianHeadMat=mat(0xc99470,.9),pedestrianArmMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85}),pedestrianLegMat=new THREE.MeshStandardMaterial({color:0x27313c,roughness:.9});
+const pedBodies=new THREE.InstancedMesh(pedestrianBodyGeo,pedestrianBodyMat,pedestrianCount);
+const pedHeads=new THREE.InstancedMesh(pedestrianHeadGeo,pedestrianHeadMat,pedestrianCount);
+const pedArms=new THREE.InstancedMesh(pedestrianArmGeo,pedestrianArmMat,pedestrianCount*2);
+const pedLegs=new THREE.InstancedMesh(pedestrianLegGeo,pedestrianLegMat,pedestrianCount*2);
+[pedBodies,pedHeads,pedArms,pedLegs].forEach(m=>{m.frustumCulled=false;m.castShadow=false;scene.add(m)});
+const pedestrians=[];
+const clothingPalette=[0x344b61,0x6c5546,0x526b58,0x7b3f42,0x50545d,0x9a886d,0x354b4b];
+for(let n=0;n<pedestrianCount;n++){
+ const bi=Math.floor(Math.random()*GRID*2)-GRID,bj=Math.floor(Math.random()*GRID*2)-GRID;
+ const cx=(bi+.5)*ROAD_SPACING,cz=(bj+.5)*ROAD_SPACING,edge=BLOCK*.5-4;
+ const route=[new THREE.Vector3(cx-edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz+edge),new THREE.Vector3(cx-edge,0,cz+edge)];
+ const start=Math.floor(Math.random()*4),bodyIndex=n;
+ pedestrians.push({position:route[start].clone(),route,waypoint:(start+1)%4,speed:1.05+Math.random()*.55,heading:0,phase:Math.random()*Math.PI*2,wait:Math.random()*1.5,bodyIndex});
+ pedBodies.setColorAt(n,new THREE.Color(clothingPalette[n%clothingPalette.length]));
+ pedArms.setColorAt(n,new THREE.Color(clothingPalette[n%clothingPalette.length]));
+}
+const pedBuckets=new Map();let pedBucketClock=0;
+const pedBucketSize=4;
+function rebuildPedestrianBuckets(){
+ pedBuckets.clear();
+ for(let i=0;i<pedestrians.length;i++){const p=pedestrians[i],key=Math.floor(p.position.x/pedBucketSize)+','+Math.floor(p.position.z/pedBucketSize);if(!pedBuckets.has(key))pedBuckets.set(key,[]);pedBuckets.get(key).push(i)}
+}
+const pedDummy=new THREE.Object3D();
+function updatePedestrians(dt,playerPosition){
+ pedBucketClock-=dt;if(pedBucketClock<=0){rebuildPedestrianBuckets();pedBucketClock=.2}
+ for(let i=0;i<pedestrians.length;i++){
+  const p=pedestrians[i],target=p.route[p.waypoint];let moving=false;
+  if(p.wait>0)p.wait-=dt;
+  else{
+   const dx=target.x-p.position.x,dz=target.z-p.position.z,dist=Math.hypot(dx,dz);
+   if(dist<Math.max(.65,p.speed*dt)){p.position.copy(target);p.waypoint=(p.waypoint+1)%p.route.length;p.wait=.15+Math.random()*.65}
+   else{
+    let ax=dx/(dist||1),az=dz/(dist||1);
+    // Local spatial buckets keep pedestrian separation cheap as the crowd grows.
+    const bx=Math.floor(p.position.x/pedBucketSize),bz=Math.floor(p.position.z/pedBucketSize);
+    for(let ox=-1;ox<=1;ox++)for(let oz=-1;oz<=1;oz++)for(const otherIndex of (pedBuckets.get((bx+ox)+','+(bz+oz))||[])){
+     if(otherIndex===i)continue;const other=pedestrians[otherIndex],sx=p.position.x-other.position.x,sz=p.position.z-other.position.z,d2=sx*sx+sz*sz;
+     if(d2>0.01&&d2<2.25){const push=(1.5-Math.sqrt(d2))/1.5;ax+=sx/Math.sqrt(d2)*push*1.2;az+=sz/Math.sqrt(d2)*push*1.2}
+    }
+    const px=p.position.x-playerPosition.x,pz=p.position.z-playerPosition.z,pd2=px*px+pz*pz;
+    if(pd2>0.01&&pd2<6.25){const push=(2.5-Math.sqrt(pd2))/2.5;ax+=px/Math.sqrt(pd2)*push*1.8;az+=pz/Math.sqrt(pd2)*push*1.8}
+    const al=Math.hypot(ax,az)||1;ax/=al;az/=al;p.position.x+=ax*p.speed*dt;p.position.z+=az*p.speed*dt;p.heading=Math.atan2(ax,az);moving=true;
+   }
+  }
+  p.phase+=dt*(moving?8:1.4);
+  const bob=moving?Math.abs(Math.sin(p.phase))*.045:Math.sin(p.phase)*.012;
+  pedDummy.position.set(p.position.x,1.02+bob,p.position.z);pedDummy.rotation.set(0,p.heading,0);pedDummy.scale.set(1,1,1);pedDummy.updateMatrix();pedBodies.setMatrixAt(i,pedDummy.matrix);
+  pedDummy.position.set(p.position.x,1.72+bob,p.position.z);pedDummy.rotation.set(0,p.heading,0);pedDummy.scale.set(1,1,1);pedDummy.updateMatrix();pedHeads.setMatrixAt(i,pedDummy.matrix);
+  for(let side=0;side<2;side++){
+   const swing=moving?Math.sin(p.phase+side*Math.PI)*.48:0;
+   pedDummy.position.set(p.position.x+(side?-.34:.34),1.12+bob,p.position.z);pedDummy.rotation.set(swing,p.heading,0);pedDummy.scale.set(1,1,1);pedDummy.updateMatrix();pedArms.setMatrixAt(i*2+side,pedDummy.matrix);
+   pedDummy.position.set(p.position.x+(side?-.13:.13),.43+bob,p.position.z);pedDummy.rotation.set(-swing,p.heading,0);pedDummy.scale.set(1,1,1);pedDummy.updateMatrix();pedLegs.setMatrixAt(i*2+side,pedDummy.matrix);
+  }
+ }
+ pedBodies.instanceMatrix.needsUpdate=true;pedHeads.instanceMatrix.needsUpdate=true;pedArms.instanceMatrix.needsUpdate=true;pedLegs.instanceMatrix.needsUpdate=true;
+}
+function updateTraffic(dt){
+ for(let i=0;i<traffic.length;i++){
+  const t=traffic[i],axis=t.userData.axis,dir=t.userData.dir,coord=axis==='z'?t.position.z:t.position.x;
+  let gap=Infinity,leadSpeed=t.userData.cruiseSpeed;
+  for(let j=0;j<traffic.length;j++){if(i===j)continue;const other=traffic[j];if(other.userData.axis!==axis||other.userData.roadIndex!==t.userData.roadIndex||other.userData.dir!==dir)continue;
+   const delta=((axis==='z'?other.position.z:other.position.x)-coord)*dir;
+   if(delta>0&&delta<gap){gap=delta;leadSpeed=other.userData.speed}
+  }
+  if(driving){const playerCoord=axis==='z'?car.position.z:car.position.x;const playerDelta=(playerCoord-coord)*dir;
+   if(playerDelta>0&&playerDelta<gap&&Math.abs((axis==='z'?car.position.x:car.position.z)-(axis==='z'?t.position.x:t.position.z))<4){gap=playerDelta;leadSpeed=Math.max(0,Math.abs(car.userData.speed))}}
+  const targetSpeed=gap<13?Math.min(t.userData.cruiseSpeed,Math.max(0,leadSpeed+(gap-7)*.8)):t.userData.cruiseSpeed;
+  t.userData.speed=THREE.MathUtils.damp(t.userData.speed,targetSpeed,dt,2.4);
+  if(axis==='z')t.position.z+=dir*t.userData.speed*dt;else t.position.x+=dir*t.userData.speed*dt;
+  t.userData.wheels.forEach(w=>w.rotation.x+=t.userData.speed*dt*2.2);
+  t.userData.turnCooldown=Math.max(0,t.userData.turnCooldown-dt);
+  const movedCoord=axis==='z'?t.position.z:t.position.x;
+  const crossing=Math.round(movedCoord/ROAD_SPACING)*ROAD_SPACING;
+  if(t.userData.turnCooldown===0&&Math.abs(movedCoord-crossing)<1.8&&Math.random()<.18){
+   const newAxis=axis==='z'?'x':'z',newDir=Math.random()<.5?1:-1;
+   t.userData.axis=newAxis;t.userData.dir=newDir;t.userData.roadIndex=Math.max(-GRID,Math.min(GRID,Math.round(crossing/ROAD_SPACING)));
+   if(newAxis==='x')t.position.z=crossing+(newDir>0?3.4:-3.4);else t.position.x=crossing+(newDir>0?-3.4:3.4);
+   t.rotation.y=trafficRotation(newAxis,newDir);t.userData.turnCooldown=3.2;
+  }
+  const nextCoord=t.userData.axis==='z'?t.position.z:t.position.x;
+  if(nextCoord>LIMIT+12){if(t.userData.axis==='z')t.position.z=-LIMIT-10;else t.position.x=-LIMIT-10}
+  if(nextCoord< -LIMIT-12){if(t.userData.axis==='z')t.position.z=LIMIT+10;else t.position.x=LIMIT+10}
+ }
 }
 let driving=false,heading=0,camYaw=0,camPitch=.22,velocity=new THREE.Vector3(),clock=0,toastTimer=0;
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')toggleVehicle();});addEventListener('keyup',e=>keys[e.code]=false);
@@ -213,7 +316,8 @@ function update(dt){
   arms.forEach((a,i)=>{a.rotation.x=moving?Math.sin(clock*13+i*Math.PI+Math.PI)*.4:0});
   $('speed').innerHTML='---<small>ON FOOT</small>';
  }
- traffic.forEach(t=>{t.position.z+=Math.cos(t.rotation.y)*t.userData.speed*dt;if(t.position.z>LIMIT)t.position.z=-LIMIT;if(t.position.z< -LIMIT)t.position.z=LIMIT});
+ updateTraffic(dt);
+ updatePedestrians(dt,driving?car.position:player.position);
  const target=driving?car.position:player.position;
  const yaw=camYaw+(driving?0:0),dist=driving?11:7.5;
  const offset=new THREE.Vector3(Math.sin(yaw)*Math.cos(camPitch),Math.sin(camPitch)+.22,Math.cos(yaw)*Math.cos(camPitch)).multiplyScalar(-dist);
