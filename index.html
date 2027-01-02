@@ -15,6 +15,7 @@
 #mapbox{position:absolute;right:16px;top:70px;width:132px;height:132px;border-radius:13px;border:1px solid #ffffff44;background:#07121ccc;overflow:hidden;box-shadow:0 8px 28px #0007}#map{width:100%;height:100%}.map-label{position:absolute;left:8px;top:7px;font-size:8px;letter-spacing:.16em;color:#b4c9d6;text-shadow:0 1px 4px #000}
 #bottom{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-end}.hint{background:#07131dc9;border:1px solid #ffffff20;border-radius:10px;padding:9px 12px;font-size:10px;color:#d1e0e8;max-width:55vw;line-height:1.55}.hint b{color:#5ee6c4}.speed{font-size:34px;font-weight:900;letter-spacing:-.06em;text-shadow:0 2px 12px #000}.speed small{font-size:9px;letter-spacing:.12em;color:#a9bbc7;margin-left:4px}
 #toast{position:absolute;top:26%;left:50%;transform:translate(-50%,-10px);opacity:0;background:#07131de8;border:1px solid #5ee6c477;padding:10px 17px;border-radius:9px;font-size:12px;transition:.25s;white-space:nowrap}#toast.show{opacity:1;transform:translate(-50%,0)}
+#prompt{position:absolute;left:50%;bottom:25%;transform:translateX(-50%);display:none;padding:10px 14px;border-radius:10px;background:#07131de8;border:1px solid #5ee6c477;color:#eaf8f5;font-size:11px;letter-spacing:.04em;white-space:nowrap;box-shadow:0 8px 24px #0007}#prompt b{color:#5ee6c4}
 #touch{position:absolute;inset:0;display:none;pointer-events:none}.stick{position:absolute;bottom:34px;left:24px;width:118px;height:118px;border-radius:50%;background:#dceeff13;border:1px solid #ffffff30;pointer-events:auto;touch-action:none}.nub{position:absolute;width:48px;height:48px;left:34px;top:34px;border-radius:50%;background:#c8e9f044;border:1px solid #ffffff70;box-shadow:0 3px 15px #0005}
 .actions{position:absolute;right:22px;bottom:34px;display:grid;grid-template-columns:repeat(2,58px);gap:10px;pointer-events:auto}.act{width:58px;height:58px;border-radius:50%;border:1px solid #ffffff50;background:#0a1b28b8;color:white;font-weight:800;font-size:10px;backdrop-filter:blur(8px);touch-action:none}.act.primary{background:#3bd3b4d9;color:#061b1b;border-color:#a5fff0}.act:active{transform:scale(.94)}
 #crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;border:1px solid #ffffff88;border-radius:50%;transform:translate(-50%,-50%);display:none}
@@ -28,7 +29,7 @@
 <div id="hud">
  <div class="top"><div><div class="brand">PACE<b>CITY</b></div><div class="location" id="district">DOWNTOWN DISTRICT</div></div><div class="stats"><div class="pill">MODE <strong id="mode">ON FOOT</strong></div><div class="pill">TIME <strong id="clock">16:40</strong></div></div></div>
  <div id="mapbox"><canvas id="map" width="264" height="264"></canvas><div class="map-label">CITY MAP</div></div>
- <div id="crosshair"></div><div id="toast"></div>
+ <div id="crosshair"></div><div id="toast"></div><div id="prompt"></div>
  <div id="bottom"><div class="hint" id="hint"><b>WASD</b> 이동 · <b>SHIFT</b> 달리기<br><b>E</b> 차량 탑승 / 내리기 · <b>마우스</b> 시점</div><div class="speed" id="speed">000<small>KM/H</small></div></div>
  <div id="touch"><div class="stick" id="stick"><div class="nub" id="nub"></div></div><div class="actions"><button class="act" id="runBtn">RUN</button><button class="act primary" id="interactBtn">ENTER</button><button class="act" id="brakeBtn">BRAKE</button><button class="act" id="lookBtn">LOOK</button></div></div>
  <div id="starttip">클릭하여 마우스 시점 활성화 · ESC로 해제</div>
@@ -75,6 +76,9 @@ const treeMat=mat(0x315d43),trunkMat=mat(0x594638),lampMat=new THREE.MeshStandar
 const treeTrunkGeo=new THREE.CylinderGeometry(.35,.5,4,7),treeCrownGeo=new THREE.IcosahedronGeometry(3.1,mobileProfile?0:1);
 const treeTrunkMatrices=[],treeCrownMatrices=[],windowMatrices=[],buildingColliders=[];
 const collisionBuckets=new Map();
+const storefronts=[];
+const shopNames=['HARBOR CAFE','CITY MARKET','NORTHSIDE COFFEE','METRO STORE','GREEN CORNER','PACE DINER'];
+const storefrontFrameMat=mat(0x172630,.48,.35),storefrontGlassMat=new THREE.MeshStandardMaterial({color:0x5c9da8,metalness:.35,roughness:.22,transparent:true,opacity:.82});
 const instanceDummy=new THREE.Object3D();
 const windowGeo=new THREE.BoxGeometry(1.65,2.1,.06);
 const windowMat=new THREE.MeshStandardMaterial({color:0x253d4b,metalness:.45,roughness:.28,emissive:0x172b38,emissiveIntensity:.22});
@@ -99,7 +103,10 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   windowMatrices.push(instanceDummy.matrix.clone());
  }
  // storefront on a few buildings
- if(Math.random()<.22){const aw=w*.7;cube(city,boxGeo,mat(0x1b3440,.25,.5),cx,2.1,cz+d/2+.08,aw,3.5,.16);cube(city,boxGeo,mat(0x5ed6bd,.35,.2),cx,4.2,cz+d/2+.09,aw,.35,.18)}
+ if(Math.random()<.22){const aw=w*.7;cube(city,boxGeo,mat(0x1b3440,.25,.5),cx,2.1,cz+d/2+.08,aw,3.5,.16);cube(city,boxGeo,mat(0x5ed6bd,.35,.2),cx,4.2,cz+d/2+.09,aw,.35,.18);
+  cube(city,boxGeo,storefrontFrameMat,cx-aw*.34,1.55,cz+d/2+.19,.12,3.1,.22);cube(city,boxGeo,storefrontFrameMat,cx+aw*.34,1.55,cz+d/2+.19,.12,3.1,.22);cube(city,boxGeo,storefrontGlassMat,cx,1.48,cz+d/2+.2,aw*.64,2.85,.08);
+  const name=shopNames[storefronts.length%shopNames.length];storefronts.push({name,position:new THREE.Vector3(cx,0,cz+d/2+4),buildingCenter:new THREE.Vector3(cx,0,cz)});
+ }
  // corner trees
  for(const sx of [-1,1])for(const sz of [-1,1]){
   const tx=cx+sx*(w/2+7),tz=cz+sz*(d/2+7);
@@ -274,6 +281,8 @@ addEventListener('touchmove',e=>{if(lookTouch&&e.touches.length){const t=e.touch
 addEventListener('touchend',()=>lastTouch=null);
 function say(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1900)}
 function toggleVehicle(){
+ if(insideStore){leaveStore();return}
+ if(!driving&&nearbyStore&&player.position.distanceTo(nearbyStore.position)<6.5){enterStore(nearbyStore);return}
  if(!driving&&player.position.distanceTo(car.position)<5.2){driving=true;player.visible=false;$('mode').textContent='DRIVING';$('hint').innerHTML='<b>W / ↑</b> 가속 · <b>S / ↓</b> 후진<br><b>A D</b> 조향 · <b>SPACE</b> 브레이크 · <b>E</b> 하차';say('차량에 탑승했습니다')}
  else if(driving){driving=false;player.visible=true;player.position.set(car.position.x+3,0,car.position.z);heading=car.rotation.y;$('mode').textContent='ON FOOT';$('hint').innerHTML='<b>WASD</b> 이동 · <b>SHIFT</b> 달리기<br><b>E</b> 차량 탑승 / 내리기 · <b>마우스</b> 시점';say('차량에서 내렸습니다')}
  else say('차량 가까이에서 E 또는 ENTER를 누르세요');
@@ -289,6 +298,37 @@ function resolveBuildingCollision(o,radius){
   }
  }
  return collided;
+}
+// Reusable furnished shop interior; local coordinates are kept at city level
+// so the player can be moved to this isolated room without loading another scene.
+const interiorGroup=new THREE.Group();scene.add(interiorGroup);
+const interiorFloor=mat(0x66584a,.92),interiorWall=mat(0xd2c8b6,.88),interiorTrim=mat(0x3b4143,.58,.18),interiorWood=mat(0x76523b,.72),interiorMetal=mat(0x39434a,.42,.55);
+const interiorGlass=new THREE.MeshStandardMaterial({color:0x5c9da8,metalness:.35,roughness:.22,transparent:true,opacity:.82});
+cube(interiorGroup,boxGeo,interiorFloor,0,-220.18,0,14,.35,14);
+cube(interiorGroup,boxGeo,interiorWall,0,-217.45,-7,14,5.1,.3);
+cube(interiorGroup,boxGeo,interiorWall,-7,-217.45,0,.3,5.1,14);
+cube(interiorGroup,boxGeo,interiorWall,7,-217.45,0,.3,5.1,14);
+cube(interiorGroup,boxGeo,interiorWall,-5,-217.45,7,4,5.1,.3);
+cube(interiorGroup,boxGeo,interiorWall,5,-217.45,7,4,5.1,.3);
+cube(interiorGroup,boxGeo,interiorTrim,0,-214.95,7,6,.22,.35);
+cube(interiorGroup,boxGeo,interiorTrim,0,-214.95,-6.78,13.5,.22,.3);
+cube(interiorGroup,boxGeo,interiorWood,0,-218.7,-2.4,5.8,1.15,1.25);
+cube(interiorGroup,boxGeo,interiorTrim,0,-217.98,-2.4,6,.12,1.4);
+for(let x=-5;x<=5;x+=2.5){cube(interiorGroup,boxGeo,interiorWood,x,-217.2,-5.9,1.7,2.2,.55);for(let y=0;y<2;y++)cube(interiorGroup,boxGeo,interiorTrim,x,-218.1+y*.8,-5.55,1.55,.08,.12)}
+cube(interiorGroup,boxGeo,interiorMetal,1.9,-219.35,-2.3,.45,.22,.35);
+const interiorLight=new THREE.PointLight(0xffd7a3,18,18,2);interiorLight.position.set(0,-215.7,0);interiorGroup.add(interiorLight);
+const interiorDoor=new THREE.Mesh(new THREE.BoxGeometry(1.9,2.8,.12),interiorGlass);interiorDoor.position.set(0,-218.55,6.82);interiorGroup.add(interiorDoor);
+let insideStore=false,activeStore=null,nearbyStore=null,outsideStorePosition=new THREE.Vector3(),outsideStoreHeading=0;
+function enterStore(store){
+ if(driving)return;
+ activeStore=store;outsideStorePosition.copy(player.position);outsideStoreHeading=heading;insideStore=true;
+ player.position.set(0,-220,4.45);player.rotation.y=0;heading=0;velocity.set(0,0,0);
+ $('district').textContent=store.name;$('mapbox').style.display='none';$('mode').textContent='IN STORE';$('interactBtn').textContent='EXIT';
+ $('prompt').innerHTML='<b>E / EXIT</b> · 가게 밖으로 나가기';$('prompt').style.display='block';say(store.name+'에 입장했습니다');
+}
+function leaveStore(){
+ insideStore=false;player.position.copy(outsideStorePosition);heading=outsideStoreHeading;player.rotation.y=heading;velocity.set(0,0,0);
+ $('mapbox').style.display='block';$('mode').textContent='ON FOOT';$('interactBtn').textContent='ENTER';$('prompt').style.display='none';say('가게에서 나왔습니다');activeStore=null;
 }
 const clockObj=new THREE.Clock();
 function update(dt){
@@ -310,23 +350,30 @@ function update(dt){
   const sprint=keys.ShiftLeft||keys.ShiftRight||runTouch,speed=sprint?10:5.4;
   if(moving){const move=new THREE.Vector3(ix,0,iz).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),camYaw);velocity.x=move.x*speed;velocity.z=move.z*speed;heading=Math.atan2(move.x,move.z);player.rotation.y=heading}
   else{velocity.x=THREE.MathUtils.damp(velocity.x,0,dt,9);velocity.z=THREE.MathUtils.damp(velocity.z,0,dt,9)}
-  player.position.x+=velocity.x*dt;player.position.z+=velocity.z*dt;resolveBuildingCollision(player,.55);clampWorld(player);
+  player.position.x+=velocity.x*dt;player.position.z+=velocity.z*dt;
+  if(insideStore){player.position.x=THREE.MathUtils.clamp(player.position.x,-5.7,5.7);player.position.z=THREE.MathUtils.clamp(player.position.z,-5.6,5.5)}else{resolveBuildingCollision(player,.55);clampWorld(player)}
   torso.position.y=1.35+(moving?Math.sin(clock*13)*.035:0);
   legs.forEach((l,i)=>{l.rotation.x=moving?Math.sin(clock*13+i*Math.PI)*.55:0});
   arms.forEach((a,i)=>{a.rotation.x=moving?Math.sin(clock*13+i*Math.PI+Math.PI)*.4:0});
   $('speed').innerHTML='---<small>ON FOOT</small>';
  }
  updateTraffic(dt);
- updatePedestrians(dt,driving?car.position:player.position);
+ updatePedestrians(dt,insideStore?null:(driving?car.position:player.position));
  const target=driving?car.position:player.position;
- const yaw=camYaw+(driving?0:0),dist=driving?11:7.5;
- const offset=new THREE.Vector3(Math.sin(yaw)*Math.cos(camPitch),Math.sin(camPitch)+.22,Math.cos(yaw)*Math.cos(camPitch)).multiplyScalar(-dist);
+ const yaw=camYaw,dist=driving?11:7.5;
+ const offset=new THREE.Vector3(-Math.sin(yaw)*Math.cos(camPitch),Math.sin(camPitch)+.22,-Math.cos(yaw)*Math.cos(camPitch)).multiplyScalar(dist);
  const desired=target.clone().add(new THREE.Vector3(0,2.1,0)).add(offset);
  camera.position.lerp(desired,1-Math.exp(-dt*5));camera.lookAt(target.x,target.y+1.35,target.z);
  const localX=Math.abs(target.x),localZ=Math.abs(target.z);
- $('district').textContent=(localX<130&&localZ<130?'CENTRAL DOWNTOWN':localX>LIMIT-130?'WATERFRONT DISTRICT':'MIDTOWN DISTRICT');
+ if(insideStore){$('district').textContent=activeStore.name}else{$('district').textContent=(localX<130&&localZ<130?'CENTRAL DOWNTOWN':localX>LIMIT-130?'WATERFRONT DISTRICT':'MIDTOWN DISTRICT')}
+ nearbyStore=null;let nearestDistance=Infinity;
+ if(!driving&&!insideStore){for(const store of storefronts){const d=player.position.distanceTo(store.position);if(d<nearestDistance){nearestDistance=d;nearbyStore=store}}}
+ if(insideStore){$('prompt').style.display='block';$('interactBtn').textContent='EXIT'}
+ else if(nearbyStore&&nearestDistance<6.5){$('prompt').innerHTML='<b>E / ENTER</b> · '+nearbyStore.name+' 입장';$('prompt').style.display='block';$('interactBtn').textContent='SHOP'}
+ else if(!driving&&player.position.distanceTo(car.position)<5.2){$('prompt').innerHTML='<b>E / ENTER</b> · 차량 탑승';$('prompt').style.display='block';$('interactBtn').textContent='CAR'}
+ else{$('prompt').style.display='none';$('interactBtn').textContent=driving?'EXIT':'ENTER'}
  $('clock').textContent='16:'+String(Math.floor((clock*2)%60)).padStart(2,'0');
- drawMap(target);
+ if(!insideStore)drawMap(target);
 }
 function drawMap(p){
  const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,264,264);ctx.fillStyle='#0b1c29';ctx.fillRect(0,0,264,264);
@@ -342,7 +389,7 @@ function drawMap(p){
 $('loading').style.display='none';$('hud').style.display='block';$('progress').style.width='100%';
 say('PaceCity에 오신 것을 환영합니다');
 const isMobile=mobileProfile;
-if(isMobile)$('hint').innerHTML='<b>왼쪽 패드</b> 이동 · <b>RUN</b> 달리기<br><b>ENTER</b> 차량 탑승 · <b>LOOK</b> 시점 조작';
+if(isMobile)$('hint').innerHTML='<b>왼쪽 패드</b> 이동 · <b>RUN</b> 달리기<br><b>SHOP / CAR</b> 상호작용 · <b>LOOK</b> 시점 조작';
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clockObj.getDelta(),.04);update(dt);renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,maxPixelRatio))});
