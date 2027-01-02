@@ -128,7 +128,7 @@ const treeTrunkGeo=new THREE.CylinderGeometry(.35,.5,4,7),treeCrownGeo=new THREE
 const buildingColliders=[];
 // Large spatial chunks allow the camera frustum to skip whole city sections.
 const renderChunks=new Map();
-function getRenderChunk(i,j){const key=Math.floor((i+GRID)/10)+','+Math.floor((j+GRID)/10);if(!renderChunks.has(key))renderChunks.set(key,{buildings:Array.from({length:6},()=>[]),roofs:[],windows:[],trunks:[],crowns:[]});return renderChunks.get(key)}
+function getRenderChunk(i,j){const gx=Math.floor((i+GRID)/10),gz=Math.floor((j+GRID)/10),key=gx+','+gz;if(!renderChunks.has(key))renderChunks.set(key,{centerX:(gx*10-GRID+5)*ROAD_SPACING,centerZ:(gz*10-GRID+5)*ROAD_SPACING,buildings:Array.from({length:6},()=>[]),roofs:[],windows:[],trunks:[],crowns:[],lodMeshes:[]});return renderChunks.get(key)}
 const collisionBuckets=new Map();
 const storefronts=[];
 const shopNames=['HARBOR CAFE','CITY MARKET','NORTHSIDE COFFEE','METRO STORE','GREEN CORNER','PACE DINER'];
@@ -193,9 +193,9 @@ const roofMat=mat(0x303c43,.9);
 for(const chunk of renderChunks.values()){
  for(let p=0;p<chunk.buildings.length;p++)if(chunk.buildings[p].length){const data=chunk.buildings[p],mesh=new THREE.InstancedMesh(boxGeo,buildingMat,data.length);mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(data.length*3),3);data.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new THREE.Color([0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692][p]))});mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobileProfile;mesh.receiveShadow=true;mesh.computeBoundingSphere();city.add(mesh)}
  if(chunk.roofs.length){const mesh=new THREE.InstancedMesh(boxGeo,roofMat,chunk.roofs.length);chunk.roofs.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
- if(chunk.windows.length){const mesh=new THREE.InstancedMesh(windowGeo,windowMat,chunk.windows.length);chunk.windows.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
- if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
- if(chunk.crowns.length){const mesh=new THREE.InstancedMesh(treeCrownGeo,treeMat,chunk.crowns.length);chunk.crowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.windows.length){const mesh=new THREE.InstancedMesh(windowGeo,windowMat,chunk.windows.length);chunk.windows.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:760})}
+ if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
+ if(chunk.crowns.length){const mesh=new THREE.InstancedMesh(treeCrownGeo,treeMat,chunk.crowns.length);chunk.crowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
 }
 // waterfront promenade and piers
 for(let x=-LIMIT;x<=LIMIT;x+=120){cube(city,boxGeo,sideMat,x,.1,LIMIT+30,72,.35,12);}
@@ -338,7 +338,9 @@ const pedDummy=new THREE.Object3D();
 function updatePedestrians(dt,playerPosition){
  pedBucketClock-=dt;if(pedBucketClock<=0){rebuildPedestrianBuckets();pedBucketClock=.2}
  for(let i=0;i<pedestrians.length;i++){
-  const p=pedestrians[i],target=p.route[p.waypoint];let moving=false;
+  const p=pedestrians[i];
+  if(playerPosition){const dxFar=p.position.x-playerPosition.x,dzFar=p.position.z-playerPosition.z,far2=dxFar*dxFar+dzFar*dzFar;if(far2>240*240){if(p.visible!==false){pedDummy.position.set(0,-1000,0);pedDummy.scale.set(0,0,0);pedDummy.rotation.set(0,0,0);pedDummy.updateMatrix();pedBodies.setMatrixAt(i,pedDummy.matrix);pedHeads.setMatrixAt(i,pedDummy.matrix);for(let side=0;side<2;side++){pedArms.setMatrixAt(i*2+side,pedDummy.matrix);pedLegs.setMatrixAt(i*2+side,pedDummy.matrix)}p.visible=false}continue}}
+  p.visible=true;const target=p.route[p.waypoint];let moving=false;
   if(p.crossing&&p.wait<=0){const along=p.crossingAxis==='x'?p.position.x:p.position.z,center=p.crossingAxis==='x'?p.crossingSignal.x:p.crossingSignal.z,carsGreen=p.crossingAxis==='x'?p.crossingSignal.horizontalGreen:p.crossingSignal.verticalGreen;if(carsGreen&&Math.abs(along-center)>10.5&&Math.abs(along-center)<13.5)p.wait=.2}
   if(p.wait>0)p.wait-=dt;
   else{
@@ -480,6 +482,8 @@ function leaveStore(){
  $('mapbox').style.display='block';$('mode').textContent='ON FOOT';$('interactBtn').textContent='ENTER';$('prompt').style.display='none';say('가게에서 나왔습니다');activeStore=null;
 }
 const clockObj=new THREE.Clock();
+let cityLodTimer=0;
+function updateCityLOD(dt){cityLodTimer-=dt;if(cityLodTimer>0)return;cityLodTimer=.35;const focus=driving?car.position:player.position;for(const chunk of renderChunks.values()){const dx=focus.x-chunk.centerX,dz=focus.z-chunk.centerZ,distance=Math.sqrt(dx*dx+dz*dz);for(const item of chunk.lodMeshes){const visible=distance<item.maxDistance;if(item.mesh.visible!==visible)item.mesh.visible=visible}}}
 function update(dt){
  clock+=dt;const forward=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)),right=new THREE.Vector3(forward.z,0,-forward.x);
  if(driving){
@@ -519,7 +523,7 @@ function update(dt){
  const yaw=camYaw,dist=driving?11:7.5;
  const offset=new THREE.Vector3(-Math.sin(yaw)*Math.cos(camPitch),Math.sin(camPitch)+.22,-Math.cos(yaw)*Math.cos(camPitch)).multiplyScalar(dist);
  const desired=target.clone().add(new THREE.Vector3(0,2.1,0)).add(offset);
- camera.position.lerp(desired,1-Math.exp(-dt*5));camera.lookAt(target.x,target.y+1.35,target.z);
+ camera.position.lerp(desired,1-Math.exp(-dt*5));camera.lookAt(target.x,target.y+1.35,target.z);updateCityLOD(dt);
  const localX=Math.abs(target.x),localZ=Math.abs(target.z);
  if(insideStore){setTextIfChanged('district',activeStore.name)}else{setTextIfChanged('district',(localX<130&&localZ<130?'CENTRAL DOWNTOWN':localX>LIMIT-130?'WATERFRONT DISTRICT':'MIDTOWN DISTRICT'))}
  storeScanTimer-=dt;
