@@ -404,7 +404,7 @@ function update(dt){
   player.position.copy(car.position);
  }else{
   const ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
-  const iz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joy.y;
+  const iz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y;
   const mag=Math.min(1,Math.hypot(ix,iz)),moving=mag>.08;
   const sprint=keys.ShiftLeft||keys.ShiftRight||runTouch,speed=sprint?10:5.4;
   if(moving){const move=new THREE.Vector3(ix,0,iz).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),camYaw);velocity.x=move.x*speed;velocity.z=move.z*speed;heading=Math.atan2(move.x,move.z);player.rotation.y=heading}
