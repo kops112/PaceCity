@@ -926,6 +926,12 @@ function updateTraffic(dt){
  }
 }
 let driving=false,heading=0,camYaw=0,camPitch=.22,velocity=new THREE.Vector3(),clock=0,toastTimer=0,wasInWater=false;
+let edgeSinkTime=0,gameOver=false;
+const edgeOverlay=document.createElement('div');edgeOverlay.id='edgeGameOver';edgeOverlay.style.cssText='position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;background:rgba(3,12,20,.88);color:#fff;font:700 22px system-ui;text-align:center;';
+edgeOverlay.innerHTML='<div style="font-size:clamp(32px,8vw,54px);letter-spacing:.12em">GAME OVER</div><div style="font-size:15px;font-weight:500;opacity:.82">맵의 끝에 도달했습니다.</div><button id="edgeRestart" style="border:0;border-radius:12px;padding:14px 28px;background:#38a8c5;color:#06202a;font-weight:800;font-size:16px">다시 시작</button>';
+document.body.appendChild(edgeOverlay);
+function finishAtWorldEdge(){gameOver=true;edgeOverlay.style.display='flex';$('mode').textContent='GAME OVER';}
+$('edgeRestart').addEventListener('click',()=>{gameOver=false;edgeSinkTime=0;player.position.set(0,0,0);velocity.set(0,0,0);heading=0;player.rotation.y=0;player.visible=true;driving=false;edgeOverlay.style.display='none';$('mode').textContent='ON FOOT';$('hint').innerHTML=mobileProfile?'<b>왼쪽 패드</b> 이동 · <b>RUN</b> 달리기<br><b>SHOP / CAR</b> 상호작용 · <b>LOOK</b> 시점 조작':'<b>WASD</b> 이동 · <b>SHIFT</b> 달리기<br><b>E</b> 차량 탑승 / 내리기 · <b>마우스</b> 시점';});
 const WATER_SURFACE=-.3,WATER_SHORE=LIMIT+260,WATER_BOUNDS=LIMIT+760,defaultSceneBackground=scene.background.clone();
 const bubbleCount=lowEndProfile?10:18,bubblePositions=new Float32Array(bubbleCount*3);for(let i=0;i<bubbleCount;i++){bubblePositions[i*3]=(seaRand()-.5)*1.8;bubblePositions[i*3+1]=seaRand()*3;bubblePositions[i*3+2]=(seaRand()-.5)*1.8}const bubbleGeometry=new THREE.BufferGeometry();bubbleGeometry.setAttribute('position',new THREE.BufferAttribute(bubblePositions,3));const bubbles=new THREE.Points(bubbleGeometry,new THREE.PointsMaterial({color:0xbdeeff,size:lowEndProfile?2.2:2.8,transparent:true,opacity:.72,depthWrite:false,sizeAttenuation:false}));bubbles.visible=false;scene.add(bubbles);
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')toggleVehicle();});addEventListener('keyup',e=>keys[e.code]=false);
@@ -1045,6 +1051,7 @@ const clockObj=new THREE.Clock();
 let cityLodTimer=0;
 function updateCityLOD(dt){cityLodTimer-=dt;if(cityLodTimer>0)return;cityLodTimer=.35;const focus=driving?car.position:player.position;for(const chunk of renderChunks.values()){const dx=focus.x-chunk.centerX,dz=focus.z-chunk.centerZ,distance=Math.sqrt(dx*dx+dz*dz);for(const item of chunk.lodMeshes){const visible=distance<item.maxDistance+((item.mesh.geometry.boundingSphere?.radius)||0);if(item.mesh.visible!==visible)item.mesh.visible=visible}}}
 function update(dt){
+ if(gameOver)return;
  clock+=dt;
  const focusForSky=driving?car.position:player.position;
  const gameMinutes=updateSky(dt,focusForSky);
@@ -1068,7 +1075,9 @@ function update(dt){
   const iz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y;
   const mag=Math.min(1,Math.hypot(ix,iz)),moving=mag>.08;
   const sprint=keys.ShiftLeft||keys.ShiftRight||runTouch;
-  const inWater=!insideStore&&Math.max(Math.abs(player.position.x),Math.abs(player.position.z))>WATER_SHORE;
+  const edgeRadius=Math.max(Math.abs(player.position.x),Math.abs(player.position.z));
+  const edgeZone=!insideStore&&edgeRadius>WATER_BOUNDS-95;
+  const inWater=!insideStore&&edgeRadius>WATER_SHORE&&!edgeZone;
   const speed=inWater?(sprint?4.4:2.8):(sprint?10:5.4);
   // Camera-relative basis: joystick up always follows the visible camera-forward direction.
   const forwardX=Math.sin(camYaw),forwardZ=Math.cos(camYaw);
@@ -1078,7 +1087,8 @@ function update(dt){
   else{velocity.x=THREE.MathUtils.damp(velocity.x,0,dt,inWater?1.8:9);velocity.z=THREE.MathUtils.damp(velocity.z,0,dt,inWater?1.8:9)}
   player.position.x+=velocity.x*dt;player.position.z+=velocity.z*dt;
   if(insideStore){player.position.x=THREE.MathUtils.clamp(player.position.x,-5.7,5.7);player.position.z=THREE.MathUtils.clamp(player.position.z,-5.6,5.5);player.position.y=THREE.MathUtils.damp(player.position.y,0,dt,8)}
-  else if(inWater){const diveTarget=keys.Space?-4.35:-1.05;velocity.y+=(diveTarget-player.position.y)*dt*5.5-velocity.y*dt*3.1;player.position.y+=velocity.y*dt;player.position.y=Math.min(player.position.y,-.72);clampWorld(player)}
+  else if(edgeZone){edgeSinkTime=Math.min(12,edgeSinkTime+dt);velocity.x=THREE.MathUtils.damp(velocity.x,0,dt,5);velocity.z=THREE.MathUtils.damp(velocity.z,0,dt,5);player.position.y=THREE.MathUtils.damp(player.position.y,-1.2-edgeSinkTime*1.15,dt,1.8);if(edgeSinkTime>2.5&&edgeSinkTime<11.5){$('mode').textContent='WORLD EDGE';$('hint').innerHTML='<b>맵 경계</b> · 수영 불가 · 되돌아갈 수 없습니다'}if(edgeSinkTime>=12)finishAtWorldEdge();clampWorld(player)}
+  else if(inWater){edgeSinkTime=Math.max(0,edgeSinkTime-dt*2);const diveTarget=keys.Space?-4.35:-1.05;velocity.y+=(diveTarget-player.position.y)*dt*5.5-velocity.y*dt*3.1;player.position.y+=velocity.y*dt;player.position.y=Math.min(player.position.y,-.72);clampWorld(player)}
   else{player.position.y=THREE.MathUtils.damp(player.position.y,0,dt,8);velocity.y=0;resolveBuildingCollision(player,.55);clampWorld(player)}
   torso.position.y=1.35+(moving?Math.sin(clock*(inWater?5:13))*(inWater?.025:.035):0);
   legs.forEach((l,i)=>{l.rotation.x=moving?Math.sin(clock*13+i*Math.PI)*.55:0});
