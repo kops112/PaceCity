@@ -116,7 +116,7 @@
       "creator": "Quaternius",
       "source": "https://github.com/agentkaerf/FreeModels/tree/db3df04d1e4714298a09510b26fb6de6645138a2",
       "license": "CC0-1.0",
-      "status": "downloaded-by-build-workflows",
+      "status": "fallback-downloaded-by-build-workflows",
       "intendedUse": [
         "detailed nearby pedestrians",
         "rigged humanoid walk and idle animations",
@@ -128,7 +128,30 @@
         "public/assets/characters/quaternius_female_casual.gltf",
         "public/assets/characters/quaternius_female_formal.gltf"
       ],
-      "notes": "Four GLTF models are downloaded from a pinned FreeModels mirror revision during Android and Pages builds. Original author Quaternius. CC0 1.0 verified from both pack license files. Far pedestrians retain instanced fallback."
+      "notes": "Retained as a fallback if the detailed MakeHuman models fail to load. Original author Quaternius. CC0 1.0 verified from both pack license files."
+    },
+    {
+      "id": "aragen-makehuman-citizens",
+      "name": "Ara 3D Gen generated MakeHuman civilian characters",
+      "creator": "Ara 3D Gen: Josh Ola; MakeHuman character data: Data Collection AB, Joel Palmius, Jonas Hauquier",
+      "source": "https://github.com/gustavtk/3d-gen-TU/tree/3d78dcad462feeeb64db7fe667a7c34105a10a45",
+      "generatorLicense": "MIT",
+      "license": "CC0-1.0",
+      "status": "generated-by-android-and-pages-build-workflows",
+      "intendedUse": [
+        "detailed nearby civilian pedestrians",
+        "realistic human anatomy and face detail",
+        "photo-based skin textures",
+        "rigged Idle and Walk animation"
+      ],
+      "localFiles": [
+        "public/assets/characters/pacecity_citizen_01.glb",
+        "public/assets/characters/pacecity_citizen_02.glb",
+        "public/assets/characters/pacecity_citizen_03.glb",
+        "public/assets/characters/pacecity_citizen_04.glb",
+        "public/assets/characters/pacecity_citizen_05.glb"
+      ],
+      "notes": "Five reproducible adult civilian models generated from MakeHuman CC0 data with medium detail, facial morph variation, jaw/eye bones, and only Idle/Walk clips. The generator code is pinned; only the selected GLBs are copied into the game build. In-game credits name the generator and original data contributors."
     }
   ]
 }
