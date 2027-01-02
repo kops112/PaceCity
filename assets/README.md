@@ -25,3 +25,12 @@ Kenney asset pages state that their packs are public-domain/CC0; check the licen
 ## Provenance
 
 Every imported file must be added to asset-manifest.json with the exact pack/model name, original URL, license, local path, source version/date, and optimization notes. Do not mark an asset as integrated until the binary file is committed and loaded in-game.
+
+
+## Additional PBR candidates reviewed (2027-01-02)
+
+- [Poly Haven Asphalt 02](https://polyhaven.com/a/asphalt_02) — Rob Tuytel, CC0-1.0; weathered asphalt PBR set.
+- [Poly Haven Concrete](https://polyhaven.com/a/concrete) — Rob Tuytel, CC0-1.0; grooved concrete-panel PBR set.
+- [Poly Haven Concrete Wall 002](https://polyhaven.com/a/t_concrete_wall_002) — CC0-1.0; facade texture candidate.
+
+These entries remain **selected, not imported** until the actual optimized maps are committed and verified in the game. The current runtime uses generated local normal/roughness detail maps as a mobile-safe fallback.
