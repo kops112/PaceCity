@@ -89,6 +89,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const $=id=>document.getElementById(id), game=$('game');
+const setLoadProgress=(value,note)=>{$('progress').style.width=Math.max(0,Math.min(100,value))+'%';$('loadnote').textContent=note};
+const nextBuildFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
 const creditsPanel=$('creditsPanel');
 $('creditsBtn').addEventListener('click',()=>{creditsPanel.hidden=false});
 $('creditsClose').addEventListener('click',()=>{creditsPanel.hidden=true});
@@ -291,7 +293,9 @@ function pushStoreMatrix(list,x,y,z,sx,sy,sz,ry=0){
 }
 const windowGeo=new THREE.BoxGeometry(1.65,2.1,.06);
 const windowMat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.28,roughness:.24,emissive:0x17232b,emissiveIntensity:.32});
-for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
+setLoadProgress(7,'도로와 도시 구역을 준비하는 중...');await nextBuildFrame();
+for(let i=-GRID;i<=GRID;i++){
+ for(let j=-GRID;j<=GRID;j++){
  const renderChunk=getRenderChunk(i,j);
  const blockX=(i+.5)*(BLOCK+ROAD),blockZ=(j+.5)*(BLOCK+ROAD);
  // Four tightly packed building plots per city block, leaving only narrow service alleys.
@@ -475,11 +479,15 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   instanceDummy.position.set(tx,2,tz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(.72,1,.72);instanceDummy.updateMatrix();renderChunk.trunks.push(instanceDummy.matrix.clone());
   instanceDummy.position.set(tx,5.3,tz);instanceDummy.scale.set(.82,1,.82);instanceDummy.updateMatrix();renderChunk.crowns.push(instanceDummy.matrix.clone());
  }
+ }
+ setLoadProgress(8+((i+GRID+1)/(GRID*2+1))*38,'도시 구역 생성 중... '+(i+GRID+1)+' / '+(GRID*2+1));
+ await nextBuildFrame();
 }
 // Chunked instancing: Three.js frustum-culls each spatial section independently.
 const buildingMat=new THREE.MeshStandardMaterial({color:0xffffff,map:facadeTexture,normalMap:facadePBR.normalMap,roughnessMap:facadePBR.roughnessMap,normalScale:new THREE.Vector2(.24,.24),roughness:.82,metalness:.06});
 const roofMat=mat(0x303c43,.9);
-for(const chunk of renderChunks.values()){
+const cityChunkList=[...renderChunks.values()];let cityChunkIndex=0;
+for(const chunk of cityChunkList){
  const addFacilityBatch=(field,material,maxDistance)=>{const data=chunk[field];if(!data.length)return;const mesh=new THREE.InstancedMesh(boxGeo,material,data.length);data.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?Math.min(maxDistance,760):maxDistance+300})};
  addFacilityBatch('facilityGlass',glassMat,980);
  addFacilityBatch('facilityCanopies',mat(0x263e4b,.3,.62),760);
@@ -530,6 +538,9 @@ for(const chunk of renderChunks.values()){
  }
  if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
  if(chunk.crowns.length){const mesh=new THREE.InstancedMesh(treeCrownGeo,treeMat,chunk.crowns.length);chunk.crowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
+ cityChunkIndex++;
+ setLoadProgress(46+(cityChunkIndex/cityChunkList.length)*38,'건물과 거리 디테일을 배치하는 중... '+cityChunkIndex+' / '+cityChunkList.length);
+ await nextBuildFrame();
 }
 // Batch storefront architecture into a small fixed set of meshes for mobile rendering.
 function addStoreBatch(matrices,material,geometry=boxGeo,color=null){
@@ -1204,7 +1215,7 @@ function drawMap(p){paintMap($('map'),p,false);if($('fullMap').classList.contain
 $('mapbox').addEventListener('click',()=>{if(insideStore)return;$('fullMap').classList.add('open');$('fullMap').setAttribute('aria-hidden','false');paintMap($('bigMap'),driving?car.position:player.position,true)});
 $('mapClose').addEventListener('click',()=>{$('fullMap').classList.remove('open');$('fullMap').setAttribute('aria-hidden','true')});
 
-$('loading').style.display='none';$('hud').style.display='block';$('progress').style.width='100%';
+setLoadProgress(100,'도시 준비 완료');await nextBuildFrame();$('loading').style.display='none';$('hud').style.display='block';
 say('PaceCity에 오신 것을 환영합니다');
 const isMobile=mobileProfile;
 if(isMobile)$('hint').innerHTML='<b>왼쪽 패드</b> 이동 · <b>RUN</b> 달리기<br><b>SHOP / CAR</b> 상호작용 · <b>LOOK</b> 시점 조작';
