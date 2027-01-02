@@ -218,8 +218,8 @@ function updatePedestrians(dt,playerPosition){
      if(otherIndex===i)continue;const other=pedestrians[otherIndex],sx=p.position.x-other.position.x,sz=p.position.z-other.position.z,d2=sx*sx+sz*sz;
      if(d2>0.01&&d2<2.25){const push=(1.5-Math.sqrt(d2))/1.5;ax+=sx/Math.sqrt(d2)*push*1.2;az+=sz/Math.sqrt(d2)*push*1.2}
     }
-    const px=p.position.x-playerPosition.x,pz=p.position.z-playerPosition.z,pd2=px*px+pz*pz;
-    if(pd2>0.01&&pd2<6.25){const push=(2.5-Math.sqrt(pd2))/2.5;ax+=px/Math.sqrt(pd2)*push*1.8;az+=pz/Math.sqrt(pd2)*push*1.8}
+    if(playerPosition){const px=p.position.x-playerPosition.x,pz=p.position.z-playerPosition.z,pd2=px*px+pz*pz;
+     if(pd2>0.01&&pd2<6.25){const push=(2.5-Math.sqrt(pd2))/2.5;ax+=px/Math.sqrt(pd2)*push*1.8;az+=pz/Math.sqrt(pd2)*push*1.8}}
     const al=Math.hypot(ax,az)||1;ax/=al;az/=al;p.position.x+=ax*p.speed*dt;p.position.z+=az*p.speed*dt;p.heading=Math.atan2(ax,az);moving=true;
    }
   }
