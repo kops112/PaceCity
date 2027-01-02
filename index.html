@@ -35,6 +35,28 @@
  <div id="starttip">클릭하여 마우스 시점 활성화 · ESC로 해제</div>
 </div>
 
+<script>
+(async()=>{
+  const key='pacecity-build-version';
+  async function checkUpdate(){
+    try{
+      const response=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});
+      if(!response.ok)return;
+      const data=await response.json();
+      if(!data.version)return;
+      const previous=localStorage.getItem(key);
+      if(previous&&previous!==data.version){
+        localStorage.setItem(key,data.version);
+        const next=new URL(location.href);
+        next.searchParams.set('build',data.version);
+        location.replace(next.toString());
+      }else if(!previous){localStorage.setItem(key,data.version)}
+    }catch(_){}
+  }
+  await checkUpdate();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 const $=id=>document.getElementById(id), game=$('game');
@@ -324,11 +346,14 @@ function updateTraffic(dt){
 }
 let driving=false,heading=0,camYaw=0,camPitch=.22,velocity=new THREE.Vector3(),clock=0,toastTimer=0;
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')toggleVehicle();});addEventListener('keyup',e=>keys[e.code]=false);
-let joy={x:0,y:0},runTouch=false,lookTouch=false,lastTouch=null;
+let joy={x:0,y:0},runTouch=false,lookTouch=false,lastTouch=null,stickPointerId=null;
 const stick=$('stick'),nub=$('nub');
-stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);moveStick(e)});
-stick.addEventListener('pointermove',e=>{if(e.buttons)moveStick(e)});
-stick.addEventListener('pointerup',()=>{joy.x=joy.y=0;nub.style.transform='translate(0,0)'});
+stick.addEventListener('pointerdown',e=>{e.preventDefault();stickPointerId=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointerId)moveStick(e)});
+function resetStick(e){if(e&&stickPointerId!==null&&e.pointerId!==stickPointerId)return;stickPointerId=null;joy.x=joy.y=0;nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetStick);
+stick.addEventListener('pointercancel',resetStick);
+stick.addEventListener('lostpointercapture',resetStick);
 function moveStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.min(43,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joy.x=Math.cos(a)*len/43;joy.y=Math.sin(a)*len/43;nub.style.transform='translate('+Math.cos(a)*len+'px,'+Math.sin(a)*len+'px)'}
 $('runBtn').addEventListener('pointerdown',()=>runTouch=true);$('runBtn').addEventListener('pointerup',()=>runTouch=false);
 $('interactBtn').addEventListener('click',toggleVehicle);
@@ -336,8 +361,10 @@ $('brakeBtn').addEventListener('pointerdown',()=>keys.Space=true);$('brakeBtn').
 $('lookBtn').addEventListener('pointerdown',()=>lookTouch=!lookTouch);
 renderer.domElement.addEventListener('click',()=>{if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()});
 addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){camYaw-=e.movementX*.0025;camPitch=THREE.MathUtils.clamp(camPitch+e.movementY*.0018,-.12,.72)}});
-addEventListener('touchmove',e=>{if(lookTouch&&e.touches.length){const t=e.touches[0];if(lastTouch){camYaw-=(t.clientX-lastTouch.x)*.009;camPitch=THREE.MathUtils.clamp(camPitch+(t.clientY-lastTouch.y)*.006,-.12,.72)}lastTouch={x:t.clientX,y:t.clientY}}},{passive:false});
-addEventListener('touchend',()=>lastTouch=null);
+renderer.domElement.addEventListener('touchstart',e=>{if(lookTouch&&e.touches.length){const t=e.touches[0];lastTouch={x:t.clientX,y:t.clientY}}},{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{if(lookTouch&&e.touches.length){const t=e.touches[0];if(lastTouch){camYaw-=(t.clientX-lastTouch.x)*.009;camPitch=THREE.MathUtils.clamp(camPitch+(t.clientY-lastTouch.y)*.006,-.12,.72)}lastTouch={x:t.clientX,y:t.clientY};e.preventDefault()}},{passive:false});
+renderer.domElement.addEventListener('touchend',()=>lastTouch=null);
+renderer.domElement.addEventListener('touchcancel',()=>lastTouch=null);
 function say(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1900)}
 function toggleVehicle(){
  if(insideStore){if(nearCounter){say(activeStore.name+': 어서 오세요! 편하게 둘러보세요.');return}leaveStore();return}
@@ -407,7 +434,11 @@ function update(dt){
   const iz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y;
   const mag=Math.min(1,Math.hypot(ix,iz)),moving=mag>.08;
   const sprint=keys.ShiftLeft||keys.ShiftRight||runTouch,speed=sprint?10:5.4;
-  if(moving){const move=new THREE.Vector3(ix,0,iz).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),camYaw);velocity.x=move.x*speed;velocity.z=move.z*speed;heading=Math.atan2(move.x,move.z);player.rotation.y=heading}
+  // Camera-relative basis: joystick up always follows the visible camera-forward direction.
+  const forwardX=Math.sin(camYaw),forwardZ=Math.cos(camYaw);
+  const rightX=Math.cos(camYaw),rightZ=-Math.sin(camYaw);
+  const worldMoveX=rightX*ix+forwardX*iz,worldMoveZ=rightZ*ix+forwardZ*iz;
+  if(moving){const move=new THREE.Vector3(worldMoveX,0,worldMoveZ).normalize();velocity.x=move.x*speed;velocity.z=move.z*speed;heading=Math.atan2(move.x,move.z);player.rotation.y=heading}
   else{velocity.x=THREE.MathUtils.damp(velocity.x,0,dt,9);velocity.z=THREE.MathUtils.damp(velocity.z,0,dt,9)}
   player.position.x+=velocity.x*dt;player.position.z+=velocity.z*dt;
   if(insideStore){player.position.x=THREE.MathUtils.clamp(player.position.x,-5.7,5.7);player.position.z=THREE.MathUtils.clamp(player.position.z,-5.6,5.5)}else{resolveBuildingCollision(player,.55);clampWorld(player)}
