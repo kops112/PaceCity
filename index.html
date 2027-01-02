@@ -60,6 +60,8 @@
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const $=id=>document.getElementById(id), game=$('game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8aa7ba);scene.fog=new THREE.FogExp2(0x8aa7ba,.00055);
 const mobileProfile=matchMedia('(pointer:coarse)').matches||innerWidth<900;
@@ -684,6 +686,87 @@ const pedHeads=new THREE.InstancedMesh(pedestrianHeadGeo,pedestrianHeadMat,pedes
 const pedArms=new THREE.InstancedMesh(pedestrianArmGeo,pedestrianArmMat,pedestrianCount*2);
 const pedLegs=new THREE.InstancedMesh(pedestrianLegGeo,pedestrianLegMat,pedestrianCount*2);
 [pedBodies,pedHeads,pedArms,pedLegs].forEach(m=>{m.frustumCulled=false;m.castShadow=false;scene.add(m)});
+const detailedPedestrianLimit=lowEndProfile?2:(mobileProfile?3:5);
+const pedestrianAssetPaths=[
+ '/assets/characters/quaternius_male_casual.gltf',
+ '/assets/characters/quaternius_male_hoodie.gltf',
+ '/assets/characters/quaternius_female_casual.gltf',
+ '/assets/characters/quaternius_female_formal.gltf'
+];
+const pedestrianSkinPalette=[0xf3c9a8,0xdba77f,0xc58b65,0xa96f4e,0x805039,0x59382c];
+const pedestrianHairPalette=[0x211b19,0x493126,0x77533b,0xc4a16a,0x9b4f32,0x92908b];
+const pedestrianClothesPalette=[0x31536b,0x7a3941,0x496b58,0x6b5a83,0xc17c39,0x3d454d,0x8a765e,0x2c6970];
+const detailedPedestrianSlots=[];
+let pedestrianAssetsReady=false,pedestrianAssignClock=0;
+const pedestrianLoader=new GLTFLoader();
+Promise.all(pedestrianAssetPaths.map(path=>pedestrianLoader.loadAsync(path))).then(gltfs=>{
+ for(let i=0;i<detailedPedestrianLimit;i++){
+  const source=gltfs[i%gltfs.length],root=new THREE.Group();
+  const model=SkeletonUtils.clone(source.scene);
+  const skin=pedestrianSkinPalette[Math.floor(Math.random()*pedestrianSkinPalette.length)];
+  const hair=pedestrianHairPalette[Math.floor(Math.random()*pedestrianHairPalette.length)];
+  const clothes=pedestrianClothesPalette[Math.floor(Math.random()*pedestrianClothesPalette.length)];
+  const age=Math.random()<.2?'older':(Math.random()<.5?'young-adult':'adult');
+  model.traverse(node=>{
+   if(!node.isMesh)return;
+   node.castShadow=false;node.receiveShadow=false;node.frustumCulled=true;
+   const recolor=m=>{
+    if(!m||!m.color)return m;
+    const c=m.clone(),name=(c.name||'').toLowerCase();
+    if(name.includes('skin'))c.color.setHex(name.includes('darker')?new THREE.Color(skin).multiplyScalar(.78).getHex():skin);
+    else if(name.includes('hair')||name.includes('eyebrow'))c.color.setHex(age==='older'&&Math.random()<.65?0x99958c:hair);
+    else if(!name.includes('eye'))c.color.setHex(clothes);
+    return c;
+   };
+   node.material=Array.isArray(node.material)?node.material.map(recolor):recolor(node.material);
+  });
+  model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model),height=Math.max(.01,bounds.max.y-bounds.min.y);
+  const targetHeight=age==='older'?1.64:(age==='young-adult'?1.72:1.69);
+  const scale=targetHeight/height;
+  model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+  root.add(model);root.visible=false;scene.add(root);
+  const mixer=new THREE.AnimationMixer(model);
+  const findClip=(...names)=>source.animations.find(a=>names.some(n=>a.name.toLowerCase()===n.toLowerCase()))||source.animations.find(a=>names.some(n=>a.name.toLowerCase().includes(n.toLowerCase())));
+  const idleClip=findClip('Idle_Neutral','Idle'),walkClip=findClip('Walk');
+  const idle=idleClip?mixer.clipAction(idleClip):null,walk=walkClip?mixer.clipAction(walkClip):null;
+  if(idle){idle.play();idle.enabled=true}
+  if(walk){walk.play();walk.enabled=true;walk.weight=0}
+  detailedPedestrianSlots.push({root,mixer,idle,walk,current:'idle',pedIndex:-1});
+ }
+ pedestrianAssetsReady=true;
+}).catch(error=>{console.warn('PaceCity pedestrian asset fallback:',error)});
+function updateDetailedPedestrians(dt,playerPosition){
+ if(!pedestrianAssetsReady||!playerPosition)return;
+ pedestrianAssignClock-=dt;
+ if(pedestrianAssignClock<=0){
+  pedestrianAssignClock=.65;
+  const nearest=pedestrians.map((p,index)=>({index,d:(p.position.x-playerPosition.x)**2+(p.position.z-playerPosition.z)**2}))
+   .filter(v=>v.d<58*58).sort((a,b)=>a.d-b.d).slice(0,detailedPedestrianSlots.length);
+  for(let slotIndex=0;slotIndex<detailedPedestrianSlots.length;slotIndex++){
+   const slot=detailedPedestrianSlots[slotIndex],next=nearest[slotIndex]?.index??-1;
+   if(slot.pedIndex!==next){slot.pedIndex=next;slot.root.visible=next>=0}
+  }
+ }
+ for(const slot of detailedPedestrianSlots){
+  if(slot.pedIndex<0)continue;
+  const p=pedestrians[slot.pedIndex],dx=p.position.x-playerPosition.x,dz=p.position.z-playerPosition.z;
+  if(dx*dx+dz*dz>64*64){slot.root.visible=false;continue}
+  slot.root.visible=true;slot.root.position.set(p.position.x,0,p.position.z);slot.root.rotation.y=p.heading;
+  if(slot.walk&&slot.idle){
+   const next=p.moving?'walk':'idle';
+   if(next!==slot.current){
+    const from=next==='walk'?slot.idle:slot.walk,to=next==='walk'?slot.walk:slot.idle;
+    if(to){to.reset();to.play();to.crossFadeFrom(from||to,.22,true)}
+    slot.current=next;
+   }
+  }
+  slot.mixer.update(dt);
+  pedDummy.position.set(0,-1000,0);pedDummy.scale.set(0,0,0);pedDummy.rotation.set(0,0,0);pedDummy.updateMatrix();
+  pedBodies.setMatrixAt(slot.pedIndex,pedDummy.matrix);pedHeads.setMatrixAt(slot.pedIndex,pedDummy.matrix);
+  for(let side=0;side<2;side++){pedArms.setMatrixAt(slot.pedIndex*2+side,pedDummy.matrix);pedLegs.setMatrixAt(slot.pedIndex*2+side,pedDummy.matrix)}
+ }
+}
 const pedestrians=[];
 const clothingPalette=[0x344b61,0x6c5546,0x526b58,0x7b3f42,0x50545d,0x9a886d,0x354b4b];
 for(let n=0;n<pedestrianCount;n++){
@@ -693,7 +776,7 @@ for(let n=0;n<pedestrianCount;n++){
  const crossing=n%5===0&&trafficSignals.length>0,crossingSignal=crossing?trafficSignals[Math.floor(Math.random()*trafficSignals.length)]:null,crossingAxis=crossing?(Math.random()<.5?'x':'z'):null;
  const route=crossing?(crossingAxis==='x'?[new THREE.Vector3(crossingSignal.x-12,0,crossingSignal.z),new THREE.Vector3(crossingSignal.x+12,0,crossingSignal.z)]:[new THREE.Vector3(crossingSignal.x,0,crossingSignal.z-12),new THREE.Vector3(crossingSignal.x,0,crossingSignal.z+12)]):sidewalkRoute;
  const start=Math.floor(Math.random()*route.length),bodyIndex=n;
- pedestrians.push({position:route[start].clone(),route,waypoint:(start+1)%route.length,speed:crossing?2.05+Math.random()*.25:1.05+Math.random()*.55,heading:0,phase:Math.random()*Math.PI*2,wait:Math.random()*1.5,bodyIndex,crossing,crossingSignal,crossingAxis});
+ pedestrians.push({position:route[start].clone(),route,waypoint:(start+1)%route.length,speed:crossing?2.05+Math.random()*.25:1.05+Math.random()*.55,heading:0,phase:Math.random()*Math.PI*2,wait:Math.random()*1.5,bodyIndex,crossing,crossingSignal,crossingAxis,moving:false});
  pedBodies.setColorAt(n,new THREE.Color(clothingPalette[n%clothingPalette.length]));
  pedArms.setColorAt(n,new THREE.Color(clothingPalette[n%clothingPalette.length]));
 }
@@ -728,6 +811,7 @@ function updatePedestrians(dt,playerPosition){
     const al=Math.hypot(ax,az)||1;ax/=al;az/=al;p.position.x+=ax*p.speed*dt;p.position.z+=az*p.speed*dt;p.heading=Math.atan2(ax,az);moving=true;
    }
   }
+  p.moving=moving;
   p.phase+=dt*(moving?8:1.4);
   const bob=moving?Math.abs(Math.sin(p.phase))*.045:Math.sin(p.phase)*.012;
   pedDummy.position.set(p.position.x,1.02+bob,p.position.z);pedDummy.rotation.set(0,p.heading,0);pedDummy.scale.set(1,1,1);pedDummy.updateMatrix();pedBodies.setMatrixAt(i,pedDummy.matrix);
@@ -738,6 +822,7 @@ function updatePedestrians(dt,playerPosition){
    pedDummy.position.set(p.position.x+(side?-.13:.13),.43+bob,p.position.z);pedDummy.rotation.set(-swing,p.heading,0);pedDummy.scale.set(1,1,1);pedDummy.updateMatrix();pedLegs.setMatrixAt(i*2+side,pedDummy.matrix);
   }
  }
+ updateDetailedPedestrians(dt,playerPosition);
  pedBodies.instanceMatrix.needsUpdate=true;pedHeads.instanceMatrix.needsUpdate=true;pedArms.instanceMatrix.needsUpdate=true;pedLegs.instanceMatrix.needsUpdate=true;
 }
 function updateTraffic(dt){
