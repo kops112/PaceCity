@@ -703,6 +703,7 @@ const junctionStride=lowEndProfile?3:(mobileProfile?2:1);
 const junctionCrosswalks=new THREE.InstancedMesh(crosswalkGeo,lineMat,Math.ceil((GRID*2+1)/junctionStride)**2*16);
 let junctionStripeIndex=0;
 for(let ix=-GRID;ix<=GRID;ix+=junctionStride)for(let iz=-GRID;iz<=GRID;iz+=junctionStride){
+ if(trafficSignalLookup.has(ix+','+iz))continue;
  const x=ix*ROAD_SPACING,z=iz*ROAD_SPACING;
  for(const side of [-1,1])for(let k=0;k<4;k++){
   roadDetailDummy.position.set(x,.078,z+side*(5.0+k*.92));roadDetailDummy.rotation.set(0,0,0);roadDetailDummy.scale.set(1,1,1);roadDetailDummy.updateMatrix();junctionCrosswalks.setMatrixAt(junctionStripeIndex++,roadDetailDummy.matrix);
