@@ -99,6 +99,7 @@ const lowEndProfile=mobileProfile&&((navigator.hardwareConcurrency||4)<=6||(navi
 const highEndProfile=mobileProfile&&(navigator.hardwareConcurrency||4)>=8&&(navigator.deviceMemory||4)>=6;
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,3600);
 const renderer=new THREE.WebGLRenderer({antialias:!mobileProfile,powerPreference:'high-performance',alpha:false,stencil:false,depth:true});
+const textureAnisotropy=lowEndProfile?1:(mobileProfile?2:Math.min(8,renderer.capabilities.getMaxAnisotropy()));
 const maxPixelRatio=lowEndProfile?1.0:(mobileProfile?(highEndProfile?1.45:1.2):1.7);
 renderer.setPixelRatio(Math.min(devicePixelRatio,maxPixelRatio));renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=!mobileProfile||highEndProfile;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;game.appendChild(renderer.domElement);
@@ -143,7 +144,7 @@ function makeSurfaceTexture(base,variation,detail){
  }else{
   for(let i=0;i<500;i++){ctx.fillStyle='rgba(255,255,255,.035)';ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*5,1+Math.random()*2)}
  }
- const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return texture;
+ const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=textureAnisotropy;return texture;
 }
 const asphaltTexture=makeSurfaceTexture([38,46,51],42,'asphalt');
 const concreteTexture=makeSurfaceTexture([83,100,92],28,'concrete');
@@ -185,7 +186,7 @@ function makeSurfacePBRMaps(kind,size=256){
  for(let i=0;i<rough.length;i++){const o=i*4;rimg.data[o]=rimg.data[o+1]=rimg.data[o+2]=rough[i];rimg.data[o+3]=255}
  rctx.putImageData(rimg,0,0);
  const normalMap=new THREE.CanvasTexture(normalCanvas),roughnessMap=new THREE.CanvasTexture(roughCanvas);
- for(const t of [normalMap,roughnessMap]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter}
+ for(const t of [normalMap,roughnessMap]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=textureAnisotropy;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter}
  return {normalMap,roughnessMap};
 }
 const asphaltPBR=makeSurfacePBRMaps('asphalt'),concretePBR=makeSurfacePBRMaps('concrete'),facadePBR=makeSurfacePBRMaps('facade');
@@ -193,7 +194,7 @@ const waterNormalCanvas=document.createElement('canvas');waterNormalCanvas.width
 const waterCtx=waterNormalCanvas.getContext('2d'),waterImage=waterCtx.createImageData(128,128);
 for(let y=0;y<128;y++)for(let x=0;x<128;x++){const o=(y*128+x)*4;const wave=Math.sin(x*.22+Math.sin(y*.11)*2)*.5+Math.cos(y*.19-x*.07)*.5;waterImage.data[o]=Math.round(128+wave*22);waterImage.data[o+1]=Math.round(128+Math.cos(x*.13+y*.17)*18);waterImage.data[o+2]=248;waterImage.data[o+3]=255}
 waterCtx.putImageData(waterImage,0,0);
-const waterNormalTexture=new THREE.CanvasTexture(waterNormalCanvas);waterNormalTexture.wrapS=waterNormalTexture.wrapT=THREE.RepeatWrapping;waterNormalTexture.repeat.set(18,18);waterNormalTexture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+const waterNormalTexture=new THREE.CanvasTexture(waterNormalCanvas);waterNormalTexture.wrapS=waterNormalTexture.wrapT=THREE.RepeatWrapping;waterNormalTexture.repeat.set(18,18);waterNormalTexture.anisotropy=textureAnisotropy;
 const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:concreteTexture,normalMap:concretePBR.normalMap,roughnessMap:concretePBR.roughnessMap,normalScale:new THREE.Vector2(.42,.42),roughness:.98});
 const roadMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,normalMap:asphaltPBR.normalMap,roughnessMap:asphaltPBR.roughnessMap,normalScale:new THREE.Vector2(.58,.58),roughness:.96});
 const sideMat=mat(0x92999a),lineMat=mat(0xe8dfc8),glassMat=new THREE.MeshStandardMaterial({color:0x182b3a,metalness:.55,roughness:.2}),waterMat=new THREE.MeshStandardMaterial({color:0x1e607a,metalness:.24,roughness:.28,normalMap:waterNormalTexture,normalScale:new THREE.Vector2(.22,.22),side:THREE.DoubleSide});
