@@ -622,22 +622,47 @@ const legs=[];
 for(const x of [-.2,.2]){const leg=cube(player,boxGeo,pants,x,.55,0,.25,.8,.29,true);legs.push(leg);cube(player,boxGeo,shoes,x,.13,.08,.28,.2,.42)}
 const arms=[];for(const x of [-.49,.49])arms.push(cube(player,boxGeo,jacket,x,1.35,0,.2,.72,.22,true));
 player.position.set(0,0,0);
-// vehicle construction
-function makeCar(color=0x2e9b91){
- const g=new THREE.Group(), bodymat=mat(color,.28,.55), dark=mat(0x111820,.4,.25);
- cube(g,boxGeo,bodymat,0,.72,0,2.05,.62,4.15,true);
- cube(g,boxGeo,bodymat,0,1.22,-.25,1.72,.68,2.15,true);
- cube(g,boxGeo,glassMat,0,1.28,-.25,1.55,.52,1.96);
- cube(g,boxGeo,dark,0,.42,0,1.95,.18,3.9);
- const wheels=[];
- for(const x of [-1,1])for(const z of [-1.35,1.35]){
-  const w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,16),dark);w.rotation.z=Math.PI/2;w.position.set(x*1.02,.43,z);w.castShadow=true;g.add(w);wheels.push(w);
+// Vehicle silhouettes share geometry to keep the expanded fleet inexpensive on mobile.
+const sharedWheelGeo=new THREE.CylinderGeometry(.43,.43,.28,12);
+const sharedWheelMat=mat(0x111820,.42,.22);
+const sharedHeadlampMat=new THREE.MeshStandardMaterial({color:0xfff0d2,emissive:0xffe0a0,emissiveIntensity:1.35,roughness:.28});
+const sharedTailMat=new THREE.MeshStandardMaterial({color:0xff3434,emissive:0x7b1010,emissiveIntensity:.65,roughness:.35});
+const sharedTrimMat=mat(0x252d34,.48,.32);
+const vehicleStyles=[
+ {id:'sedan',body:[2.05,.62,4.15],cabin:[1.72,.68,2.15],cabinZ:-.25,wheelX:1.02,wheelZ:1.35,wheelR:.43,roof:[1.48,.12,1.55],roofY:1.62},
+ {id:'suv',body:[2.18,.82,4.35],cabin:[1.82,.86,2.5],cabinZ:-.12,wheelX:1.08,wheelZ:1.42,wheelR:.48,roof:[1.7,.14,1.95],roofY:1.9},
+ {id:'hatchback',body:[2.0,.62,3.75],cabin:[1.72,.72,2.05],cabinZ:-.05,wheelX:1,wheelZ:1.22,wheelR:.41,roof:[1.52,.12,1.5],roofY:1.67},
+ {id:'van',body:[2.12,.78,4.5],cabin:[1.82,1.02,2.75],cabinZ:-.05,wheelX:1.06,wheelZ:1.48,wheelR:.46,roof:[1.78,.12,2.25],roofY:1.98},
+ {id:'sport',body:[2.0,.48,4.35],cabin:[1.62,.52,1.8],cabinZ:-.42,wheelX:1,wheelZ:1.42,wheelR:.4,roof:[1.42,.1,1.22],roofY:1.48}
+];
+function makeCar(color=0x2e9b91,styleIndex=0){
+ const style=vehicleStyles[((styleIndex%vehicleStyles.length)+vehicleStyles.length)%vehicleStyles.length];
+ const g=new THREE.Group(),bodymat=mat(color,.3,.48),glass=glassMat;
+ const [bw,bh,bl]=style.body,[cw,ch,cl]=style.cabin;
+ cube(g,boxGeo,bodymat,0,.72,0,bw,bh,bl,true);
+ cube(g,boxGeo,bodymat,0,1.22+Math.max(0,ch-.68)*.42,style.cabinZ,cw,ch,cl,true);
+ cube(g,boxGeo,glass,0,1.28+Math.max(0,ch-.68)*.42,style.cabinZ,cw*.91,ch*.72,cl*.91);
+ cube(g,boxGeo,sharedWheelMat,0,.42,0,bw*.95,.18,bl*.94);
+ // Roof, bumpers, rocker trim and mirrors make each class read differently at street level.
+ cube(g,boxGeo,bodymat,0,style.roofY,style.cabinZ,style.roof[0],style.roof[1],style.roof[2]);
+ cube(g,boxGeo,sharedTrimMat,0,.48,bl*.49,bw*.96,.2,.16);
+ cube(g,boxGeo,sharedTrimMat,0,.48,-bl*.49,bw*.96,.2,.16);
+ for(const x of [-1,1]){
+  cube(g,boxGeo,sharedTrimMat,x*(bw*.48),1.18,style.cabinZ+cl*.22,.18,.16,.3);
  }
- const lightMat=new THREE.MeshStandardMaterial({color:0xfff0d2,emissive:0xffe0a0,emissiveIntensity:1.5});
- for(const x of [-.68,.68]){cube(g,boxGeo,lightMat,x,.78,2.08,.35,.2,.08);cube(g,boxGeo,mat(0xff3434),x,.78,-2.08,.35,.2,.08)}
- g.userData={wheels,speed:0,steer:0};return g;
+ const wheels=[];
+ for(const x of [-1,1])for(const z of [-1,1]){
+  const w=new THREE.Mesh(sharedWheelGeo,sharedWheelMat);w.rotation.z=Math.PI/2;w.position.set(x*style.wheelX,.43,z*style.wheelZ);w.scale.setScalar(style.wheelR/.43);w.castShadow=false;g.add(w);wheels.push(w);
+ }
+ for(const x of [-.68,.68]){
+  cube(g,boxGeo,sharedHeadlampMat,x,.78,bl*.5,.35,.2,.08);
+  cube(g,boxGeo,sharedTailMat,x,.78,-bl*.5,.35,.2,.08);
+ }
+ if(style.id==='sport')cube(g,boxGeo,sharedTrimMat,0,1.12,-bl*.48,1.65,.1,.18);
+ if(style.id==='van')cube(g,boxGeo,glass,0,1.2,-bl*.36,1.72,.58,.08);
+ g.userData={wheels,speed:0,steer:0,vehicleStyle:style.id};return g;
 }
-const car=makeCar();car.position.set(6,0,8);scene.add(car);
+const car=makeCar(0x2e9b91,0);car.position.set(6,0,8);scene.add(car);
 // Signalized major intersections: a few dozen instanced fixtures, not hundreds of unique meshes.
 const trafficSignals=[],trafficSignalLookup=new Map(),signalDummy=new THREE.Object3D();
 for(let ix=-GRID;ix<=GRID;ix+=3)for(let iz=-GRID;iz<=GRID;iz+=3){
@@ -673,6 +698,18 @@ for(let i=0;i<trafficSignals.length;i++){
 }
 [signalPoles,signalHousings,verticalSignalLamps,horizontalSignalLamps,crosswalks].forEach(m=>{m.instanceMatrix.needsUpdate=true});
 verticalSignalLamps.instanceColor.needsUpdate=true;horizontalSignalLamps.instanceColor.needsUpdate=true;
+// Connected junction markings: one instanced batch reinforces the continuous grid at unsignalized intersections too.
+const junctionStride=lowEndProfile?3:(mobileProfile?2:1);
+const junctionCrosswalks=new THREE.InstancedMesh(crosswalkGeo,lineMat,Math.ceil((GRID*2+1)/junctionStride)**2*16);
+let junctionStripeIndex=0;
+for(let ix=-GRID;ix<=GRID;ix+=junctionStride)for(let iz=-GRID;iz<=GRID;iz+=junctionStride){
+ const x=ix*ROAD_SPACING,z=iz*ROAD_SPACING;
+ for(const side of [-1,1])for(let k=0;k<4;k++){
+  roadDetailDummy.position.set(x,.078,z+side*(5.0+k*.92));roadDetailDummy.rotation.set(0,0,0);roadDetailDummy.scale.set(1,1,1);roadDetailDummy.updateMatrix();junctionCrosswalks.setMatrixAt(junctionStripeIndex++,roadDetailDummy.matrix);
+  roadDetailDummy.position.set(x+side*(5.0+k*.92),.078,z);roadDetailDummy.rotation.set(0,Math.PI/2,0);roadDetailDummy.updateMatrix();junctionCrosswalks.setMatrixAt(junctionStripeIndex++,roadDetailDummy.matrix);
+ }
+}
+junctionCrosswalks.count=junctionStripeIndex;junctionCrosswalks.instanceMatrix.needsUpdate=true;junctionCrosswalks.computeBoundingSphere();city.add(junctionCrosswalks);
 // Instanced stop bars and directional arrows improve intersection readability.
 const stopLineGeo=new THREE.BoxGeometry(13.5,.025,.34);
 const stopLines=new THREE.InstancedMesh(stopLineGeo,lineMat,trafficSignals.length*4);
@@ -718,7 +755,7 @@ function randomDistrictIndex(){const roll=Math.random(),range=roll<.58?3:roll<.8
 const trafficColors=[0xc0c4c2,0x355e8b,0xb6a17a,0x333a44,0x9b5144,0x5c8c75];
 function trafficRotation(axis,dir){return axis==='z'?(dir>0?0:Math.PI):(dir>0?Math.PI/2:-Math.PI/2)}
 function spawnTrafficCar(n){
- const c=makeCar(trafficColors[n%trafficColors.length]);
+ const c=makeCar(trafficColors[n%trafficColors.length],(n+Math.floor(Math.random()*vehicleStyles.length))%vehicleStyles.length);
  const axis=Math.random()<.78?'z':'x',dir=Math.random()<.5?1:-1;
  const roadIndex=randomDistrictIndex();
  const lane=3.4;
