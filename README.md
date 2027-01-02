@@ -27,9 +27,11 @@ Install Node.js 22+, then run `npm install`, `npm run dev`. The production web b
 - Third-person character movement and sprinting
 - Drivable player car with acceleration, steering, braking and building collision
 - Player movement with building collision boundaries
-- Lane-based traffic AI with lane keeping, intersection turns, following-distance braking, wheel animation and mobile-scaled vehicle counts
+- Lane-based traffic AI with lane keeping, one-time-per-junction turns, following-distance braking, animated wheels and mobile-scaled vehicle counts
+- 49 instanced signalized intersections with timed red/green phases and zebra crosswalks; traffic AI brakes for red signals
+- Pedestrian sidewalk loops plus crosswalk routes; crossing pedestrians wait for the matching traffic phase to stop cars
 - Instanced animated pedestrian crowds with sidewalk loops, local crowd separation and player avoidance
-- Procedural named storefronts with enter/exit prompts and a furnished reusable shop interior
+- Procedural named storefronts with glass entrances, contextual keyboard/touch prompts, a furnished reusable shop interior, animated entry door and counter conversation
 - Responsive HUD, full-world minimap, district label and mobile touch controls
 - Expanded city grid: 19 × 19 blocks (361 building plots), approximately 1.98 km across between outer grid edges
 - Scaled ground and ocean planes with a longer camera draw distance
@@ -37,7 +39,7 @@ Install Node.js 22+, then run `npm install`, `npm run dev`. The production web b
 - Instanced building windows and vegetation to reduce repeated-mesh draw calls
 
 ## Roadmap
-This is the first playable foundation, not a finished AAA production. Next milestones: richer traffic signals and junction right-of-way, pedestrian crossing behavior, shop-specific activities and inventory, improved vehicle physics, audio, optimized art assets, save/load and mobile packaging. Production-grade realism requires authored or licensed 3D assets, animation, sound, QA and performance profiling on target devices.
+This is the first playable foundation, not a finished AAA production. Next milestones: pedestrian crossing animation polish, traffic signal phase tuning and junction right-of-way, shop-specific activities and inventory, improved vehicle physics, audio, optimized art assets, save/load and mobile packaging. Production-grade realism requires authored or licensed 3D assets, animation, sound, QA and performance profiling on target devices.
 
 ## Technical notes
 - Vite bundles Three.js locally; use `npm run build` for the production bundle.
