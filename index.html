@@ -222,19 +222,21 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   const collider={minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2};buildingColliders.push(collider);
   const cellKey=i+','+j;if(!collisionBuckets.has(cellKey))collisionBuckets.set(cellKey,[]);collisionBuckets.get(cellKey).push(collider);
   // Dense, four-sided window grids; all windows share one instanced draw call.
-  const floors=Math.max(3,Math.floor(h/4.1)),frontCols=Math.max(4,Math.floor(w/4.2)),sideCols=Math.max(4,Math.floor(d/4.2));
+  const floors=Math.max(3,Math.floor(h/4.1));
   for(let f=0;f<floors;f+=(mobileProfile?3:2)){
    const wy=2.2+f*4.05;
+   const facadeScale=(archetype<.24&&wy>h*.68)||(archetype>=.24&&archetype<.46&&wy>h*.24)||archetype>=.46&&archetype<.64?.72:1;
+   const fw=w*facadeScale,fd=d*facadeScale,frontCols=Math.max(4,Math.floor(fw/4.2)),sideCols=Math.max(4,Math.floor(fd/4.2));
    for(let c=0;c<frontCols;c+=2){
-    const offset=-w/2+2.5+c*(w-5)/Math.max(1,frontCols-1);
+    const offset=-fw/2+2.5+c*(fw-5)/Math.max(1,frontCols-1);
     for(const side of [-1,1]){
-     instanceDummy.position.set(cx+offset,wy,cz+side*(d/2+.045));instanceDummy.rotation.set(0,side===1?0:Math.PI,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();renderChunk.windows.push(instanceDummy.matrix.clone());
+     instanceDummy.position.set(cx+offset,wy,cz+side*(fd/2+.045));instanceDummy.rotation.set(0,side===1?0:Math.PI,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();renderChunk.windows.push(instanceDummy.matrix.clone());
     }
    }
    for(let c=0;c<sideCols;c+=2){
-    const offset=-d/2+2.5+c*(d-5)/Math.max(1,sideCols-1);
+    const offset=-fd/2+2.5+c*(fd-5)/Math.max(1,sideCols-1);
     for(const side of [-1,1]){
-     instanceDummy.position.set(cx+side*(w/2+.045),wy,cz+offset);instanceDummy.rotation.set(0,side===1?Math.PI/2:-Math.PI/2,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();renderChunk.windows.push(instanceDummy.matrix.clone());
+     instanceDummy.position.set(cx+side*(fw/2+.045),wy,cz+offset);instanceDummy.rotation.set(0,side===1?Math.PI/2:-Math.PI/2,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();renderChunk.windows.push(instanceDummy.matrix.clone());
     }
    }
   }
