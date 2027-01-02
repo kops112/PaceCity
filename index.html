@@ -926,7 +926,7 @@ function updateTraffic(dt){
  }
 }
 let driving=false,heading=0,camYaw=0,camPitch=.22,velocity=new THREE.Vector3(),clock=0,toastTimer=0,wasInWater=false;
-const WATER_SURFACE=-.3,WATER_SHORE=LIMIT+148,WATER_BOUNDS=LIMIT+760,defaultSceneBackground=scene.background.clone();
+const WATER_SURFACE=-.3,WATER_SHORE=LIMIT+260,WATER_BOUNDS=LIMIT+760,defaultSceneBackground=scene.background.clone();
 const bubbleCount=lowEndProfile?10:18,bubblePositions=new Float32Array(bubbleCount*3);for(let i=0;i<bubbleCount;i++){bubblePositions[i*3]=(seaRand()-.5)*1.8;bubblePositions[i*3+1]=seaRand()*3;bubblePositions[i*3+2]=(seaRand()-.5)*1.8}const bubbleGeometry=new THREE.BufferGeometry();bubbleGeometry.setAttribute('position',new THREE.BufferAttribute(bubblePositions,3));const bubbles=new THREE.Points(bubbleGeometry,new THREE.PointsMaterial({color:0xbdeeff,size:lowEndProfile?2.2:2.8,transparent:true,opacity:.72,depthWrite:false,sizeAttenuation:false}));bubbles.visible=false;scene.add(bubbles);
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')toggleVehicle();});addEventListener('keyup',e=>keys[e.code]=false);
 let joy={x:0,y:0},runTouch=false,lookTouch=false,lastTouch=null,stickPointerId=null;
