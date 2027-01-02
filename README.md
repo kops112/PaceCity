@@ -3,7 +3,7 @@
 PaceCity is a browser-based, landscape-friendly 3D open-world prototype built with Three.js.
 
 ## Run
-Open `index.html` in a modern browser with an internet connection. Three.js is loaded from jsDelivr, so the first launch requires network access.
+Install Node.js 24+, then run `npm install`, `npm run dev`. The production web bundle is created with `npm run build` in `dist/`. Three.js is bundled locally by Vite.
 
 ## Controls
 ### Keyboard / mouse
@@ -36,3 +36,13 @@ This is the first playable foundation, not a finished AAA production. Next miles
 - No build step required.
 - Uses Three.js 0.160.0 via browser ES modules.
 - WebGL support and internet access are required.
+
+## Android APK
+
+PaceCity uses Capacitor 9. Push a change to main (or run the workflow manually) to trigger the GitHub Actions Android build. Open the repository's Actions tab, select "Build PaceCity Android APK", then download the "PaceCity-debug-apk" artifact. The artifact contains a debug APK for device testing; a store-ready release APK/AAB still needs a signing key and release configuration.
+
+The generated Android app is locked to landscape orientation. Build locally after Android Studio and Android SDK are installed with Node.js 24+: run `npm install`, `npm run build`, `npx cap add android`, `node scripts/configure-android.mjs`, `npx cap sync android`, then `cd android && ./gradlew assembleDebug`.
+
+## Free asset policy
+
+See [assets/README.md](assets/README.md) and [assets/asset-manifest.json](assets/asset-manifest.json). Selected sources include Kenney CC0 city kits and Poly Haven CC0 PBR assets. Asset packs are tracked as selected but not yet imported; only mark assets integrated after their optimized files are committed and verified in the running game.
