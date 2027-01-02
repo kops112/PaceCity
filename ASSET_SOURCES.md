@@ -51,3 +51,18 @@ These are approved source candidates only; their texture files have not yet been
 - Runtime use: Three.js GLTFLoader + SkeletonUtils; nearby pedestrians use rigged models and Walk / Idle_Neutral animation clips. Farther pedestrians retain the existing instanced low-detail fallback for mobile performance.
 - Visual variation: per-instance skin, hair, eyebrow and clothing material colors; young-adult, adult and older-adult presentation variants. These are visual game variants, not claims of exact real-world demographic classification.
 - In-game credit: **"Character models: Quaternius — Ultimate Modular Men & Women (CC0 1.0)."**
+
+
+## Integrated detailed pedestrian characters: Ara 3D Gen + MakeHuman
+
+- Generator: **Ara 3D Gen** by Josh Ola — https://github.com/gustavtk/3d-gen-TU
+- Generator code license: MIT.
+- Pinned generator revision: `3d78dcad462feeeb64db7fe667a7c34105a10a45`.
+- Character data: MakeHuman base mesh, morph targets, skeleton, skin textures, eyes, brows, lashes, hair and clothing.
+- Character-data license: **CC0 1.0 Universal**, as declared in Ara's `scripts/ASSETS_LICENSE.txt`; original data contributors: Data Collection AB, Joel Palmius and Jonas Hauquier.
+- Build pipeline: GitHub Actions prepares the pinned generator, generates five adult civilian GLBs, and caches only the resulting selected models. The full generator/source data is not bundled in PaceCity.
+- Models: `pacecity_citizen_01.glb` through `pacecity_citizen_05.glb`.
+- Detail: medium MakeHuman geometry, photo-based skin textures, fitted hair/clothing/eyes/eyebrows/eyelashes, facial detail morphs, jaw and eye bones, and embedded Idle / Walk clips.
+- Character variation: five reproducible adult profiles with varied skin/ethnicity blends, gender presentation, age (22–67), face shape, hair, body proportions and everyday clothing.
+- Runtime: Three.js GLTFLoader + SkeletonUtils. Only 2 detailed characters on low-end devices, 3 on mobile and 5 on desktop; distant citizens retain the existing instanced fallback.
+- In-game credit: **"Character generator: Ara 3D Gen — Josh Ola (MIT); character data: MakeHuman contributors (CC0 1.0)."**
