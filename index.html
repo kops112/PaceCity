@@ -219,9 +219,16 @@ function getRenderChunk(i,j){
 }
 const collisionBuckets=new Map();
 const storefronts=[],storefrontSignMatrices=[];
+const storefrontBatches={frames:[],glazing:[],doors:[],doorFrames:[],canopies:[],canopyAccents:[],planters:[],plants:[]};
 const shopNames=['HARBOR CAFE','CITY MARKET','NORTHSIDE COFFEE','METRO STORE','GREEN CORNER','PACE DINER'];
 const storefrontFrameMat=mat(0x172630,.48,.35),storefrontGlassMat=new THREE.MeshStandardMaterial({color:0x5c9da8,metalness:.35,roughness:.22,transparent:true,opacity:.82});
+const storefrontDoorMat=new THREE.MeshStandardMaterial({color:0x31515d,metalness:.3,roughness:.24,transparent:true,opacity:.9});
+const storefrontCanopyMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62,metalness:.08});
+const storefrontPlanterMat=mat(0x34463f,.05,.9),storefrontPlantMat=mat(0x54765a,.02,.92);
 const instanceDummy=new THREE.Object3D();
+function pushStoreMatrix(list,x,y,z,sx,sy,sz,ry=0){
+ instanceDummy.position.set(x,y,z);instanceDummy.rotation.set(0,ry,0);instanceDummy.scale.set(sx,sy,sz);instanceDummy.updateMatrix();list.push(instanceDummy.matrix.clone());
+}
 const windowGeo=new THREE.BoxGeometry(1.65,2.1,.06);
 const windowMat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.28,roughness:.24,emissive:0x17232b,emissiveIntensity:.32});
 for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
@@ -310,14 +317,19 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   const storefrontChance=district==='commercial'?.14:district==='mixed'?.085:.035;
   if(storefronts.length<72&&Math.random()<storefrontChance){
    const aw=w*.68,frontZ=cz+d/2+.12;
-   cube(city,boxGeo,mat(0x183440,.24,.45),cx,2.15,frontZ,aw,3.6,.18);
-   cube(city,boxGeo,mat(0x5ed6bd,.3,.2),cx,4.15,frontZ+.03,aw,.32,.2);
-   cube(city,boxGeo,storefrontFrameMat,cx-aw*.34,1.55,frontZ+.13,.12,3.1,.22);
-   cube(city,boxGeo,storefrontFrameMat,cx+aw*.34,1.55,frontZ+.13,.12,3.1,.22);
-   cube(city,boxGeo,storefrontGlassMat,cx,1.48,frontZ+.14,aw*.64,2.85,.08);
-   const name=shopNames[storefronts.length%shopNames.length];
-   instanceDummy.position.set(cx,3.45,frontZ+.22);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(aw,.68,.22);instanceDummy.updateMatrix();storefrontSignMatrices.push({matrix:instanceDummy.matrix.clone(),color:[0x1e6570,0x9a6236,0x365c82,0x4d704d,0x76517d,0x9a493d][storefronts.length%6]});
-   storefronts.push({name,position:new THREE.Vector3(cx,0,frontZ+4),buildingCenter:new THREE.Vector3(cx,0,cz)});
+   const shopColor=[0x1e6570,0x9a6236,0x365c82,0x4d704d,0x76517d,0x9a493d][storefronts.length%6];
+   pushStoreMatrix(storefrontBatches.frames,cx,2.15,frontZ,aw,3.6,.18);
+   pushStoreMatrix(storefrontBatches.glazing,cx-aw*.06,1.48,frontZ+.14,aw*.82,2.85,.08);
+   pushStoreMatrix(storefrontBatches.doors,cx+aw*.27,1.48,frontZ+.235,aw*.22,2.72,.07);
+   for(const side of [-1,1])pushStoreMatrix(storefrontBatches.doorFrames,cx+side*aw*.16,1.5,frontZ+.29,.075,2.95,.12);
+   pushStoreMatrix(storefrontBatches.canopies,cx,4.18,frontZ+.48,aw*1.04,.24,1.05);
+   pushStoreMatrix(storefrontBatches.canopyAccents,cx,4.34,frontZ+.48,aw*1.04,.08,1.05);
+   for(const side of [-1,1]){
+    pushStoreMatrix(storefrontBatches.planters,cx+side*(aw*.58),.48,frontZ+.52,.72,.85,.72);
+    pushStoreMatrix(storefrontBatches.plants,cx+side*(aw*.58),1.12,frontZ+.52,.62,.62,.62);
+   }
+   instanceDummy.position.set(cx,3.45,frontZ+.22);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(aw,.68,.22);instanceDummy.updateMatrix();storefrontSignMatrices.push({matrix:instanceDummy.matrix.clone(),color:shopColor});
+   storefronts.push({name:shopNames[storefronts.length%shopNames.length],position:new THREE.Vector3(cx,0,frontZ+4),buildingCenter:new THREE.Vector3(cx,0,cz)});
   }
  }
  // Street trees stay on block corners, keeping sidewalks readable between dense plots.
@@ -358,6 +370,22 @@ for(const chunk of renderChunks.values()){
  if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
  if(chunk.crowns.length){const mesh=new THREE.InstancedMesh(treeCrownGeo,treeMat,chunk.crowns.length);chunk.crowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
 }
+// Batch storefront architecture into a small fixed set of meshes for mobile rendering.
+function addStoreBatch(matrices,material,geometry=boxGeo,color=null){
+ if(!matrices.length)return;
+ const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
+ matrices.forEach((matrix,i)=>{mesh.setMatrixAt(i,matrix);if(color)mesh.setColorAt(i,new THREE.Color(color))});
+ mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+ mesh.computeBoundingSphere();city.add(mesh);
+}
+addStoreBatch(storefrontBatches.frames,storefrontFrameMat);
+addStoreBatch(storefrontBatches.glazing,storefrontGlassMat);
+addStoreBatch(storefrontBatches.doors,storefrontDoorMat);
+addStoreBatch(storefrontBatches.doorFrames,storefrontFrameMat);
+addStoreBatch(storefrontBatches.canopies,storefrontCanopyMat);
+addStoreBatch(storefrontBatches.canopyAccents,storefrontCanopyMat,null,0x5ed6bd);
+addStoreBatch(storefrontBatches.planters,storefrontPlanterMat);
+addStoreBatch(storefrontBatches.plants,storefrontPlantMat);
 // One instanced sign panel per storefront; color-coded shop identities avoid extra draw calls.
 if(storefrontSignMatrices.length){
  const signMat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.22,roughness:.38,emissive:0x14252b,emissiveIntensity:.35});
