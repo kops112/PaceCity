@@ -34,15 +34,16 @@ export function applyRealMaterials({ roadMat, groundMat, buildingMat, sideMat, c
   const load = async (file, color) => {
     const texture = await loader.loadAsync(`assets/textures/${file}`);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = Math.max(4, anisotropy);
+    texture.anisotropy = Math.max(8, anisotropy);
     if (color) texture.colorSpace = THREE.SRGBColorSpace;
     return texture;
   };
   Promise.all([load('asphalt-color.jpg', true), load('asphalt-normal.jpg'), load('asphalt-roughness.jpg')])
     .then(([map, normalMap, roughnessMap]) => {
       Object.assign(roadMat, { map, normalMap, roughnessMap, roughness: 1, metalness: 0 });
-      roadMat.normalScale.set(0.9, 0.9);
-      worldUv(roadMat, 6);
+      roadMat.color.set(0x85888c);
+      roadMat.normalScale.set(1.2, 1.2);
+      worldUv(roadMat, 4);
     }).catch(error => console.warn('PaceCity asphalt unavailable:', error));
   load('concrete.webp', true).then(map => {
     const normalMap = groundMat.normalMap;

@@ -1,1 +1,1 @@
-Removed grey road strips; darker asphalt
+Removed grey road strips; darker, finer asphalt
