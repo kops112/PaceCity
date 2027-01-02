@@ -44,12 +44,11 @@ export function buildKoreanRoads({ scene, city, lineMat, curbMat, edgeLineMat, s
   const straight = arrow([[0, 2.4], [-0.6, 1.1], [-0.18, 1.1], [-0.18, -2], [0.18, -2], [0.18, 1.1], [0.6, 1.1]]);
   const left = arrow([[0.18, -2], [0.18, 1.3], [-0.4, 1.3], [-0.4, 1.9], [-1.2, 1.1], [-0.4, 0.3], [-0.4, 0.9], [-0.18, 0.9], [-0.18, -2]]);
 
-  const white = std(0xe9e9e2, { map: wear }), yellow = std(0xe8ad18, { map: wear });
-  const track = std(0x050505, { transparent: true, opacity: 0.22, depthWrite: false }, -2);
+  const white = std(0xf4f4ee, { map: wear }), yellow = std(0xf2b01a, { map: wear });
   const patch = std(0x17191b, { map: wear, roughness: 0.9 }, -2);
   const cracks = std(0xffffff, { map: crack, transparent: true, depthWrite: false }, -3);
   const iron = std(0x33373a, { metalness: 0.8, roughness: 0.45 });
-  const concrete = std(0xa8aaa6, { roughness: 0.9 }, 0), metal = std(0x50585e, { metalness: 0.7, roughness: 0.4 }, 0);
+  const metal = std(0x50585e, { metalness: 0.7, roughness: 0.4 }, 0);
   const dark = std(0x111416, {}, 0), post = std(0xd8772a, {}, 0);
   const lamp = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
 
@@ -85,8 +84,6 @@ export function buildKoreanRoads({ scene, city, lineMat, curbMat, edgeLineMat, s
         place(flat, white, side * 5, 0.056, 27, 0.14, 1, 22);
         for (let z = 41; z < 55; z += 8) place(flat, white, side * 5, 0.056, z, 0.14, 1, 3);
         place(flat, white, side * 7.35, 0.056, 34.5, 0.15, 1, 41);
-        place(box, concrete, side * 8.8, 0.11, 34.5, 0.42, 0.26, 41);
-        for (const lane of [2.9, 6.2]) for (const wheel of [-0.75, 0.75]) place(flat, track, side * lane + wheel, 0.047, 33, 0.42, 1, 44);
         place(box, post, side * 9.3, 0.5, 14.3, 0.18, 1, 0.18);
       }
       if (Math.random() < 0.3) place(flat, patch, Math.random() * 12 - 6, 0.048, 20 + Math.random() * 30, 2 + Math.random() * 2, 1, 3 + Math.random() * 5);
