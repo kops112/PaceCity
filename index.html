@@ -358,6 +358,30 @@ for(let i=0;i<trafficSignals.length;i++){
 }
 [signalPoles,signalHousings,verticalSignalLamps,horizontalSignalLamps,crosswalks].forEach(m=>{m.instanceMatrix.needsUpdate=true});
 verticalSignalLamps.instanceColor.needsUpdate=true;horizontalSignalLamps.instanceColor.needsUpdate=true;
+// Instanced stop bars and directional arrows improve intersection readability.
+const stopLineGeo=new THREE.BoxGeometry(13.5,.025,.34);
+const stopLines=new THREE.InstancedMesh(stopLineGeo,lineMat,trafficSignals.length*4);
+const arrowShape=new THREE.Shape();
+arrowShape.moveTo(0,2.35);arrowShape.lineTo(-.62,1.15);arrowShape.lineTo(-.24,1.15);
+arrowShape.lineTo(-.24,-1.9);arrowShape.lineTo(.24,-1.9);arrowShape.lineTo(.24,1.15);
+arrowShape.lineTo(.62,1.15);arrowShape.closePath();
+const laneArrowGeo=new THREE.ShapeGeometry(arrowShape);laneArrowGeo.rotateX(-Math.PI/2);
+const laneArrows=new THREE.InstancedMesh(laneArrowGeo,lineMat,trafficSignals.length*4);
+let stopLineIndex=0,laneArrowIndex=0;
+for(const signal of trafficSignals){
+ for(const side of [-1,1]){
+  signalDummy.position.set(signal.x,.085,signal.z+side*9.1);
+  signalDummy.rotation.set(0,0,0);signalDummy.scale.set(1,1,1);signalDummy.updateMatrix();stopLines.setMatrixAt(stopLineIndex++,signalDummy.matrix);
+  signalDummy.position.set(signal.x+side*9.1,.085,signal.z);
+  signalDummy.rotation.set(0,Math.PI/2,0);signalDummy.updateMatrix();stopLines.setMatrixAt(stopLineIndex++,signalDummy.matrix);
+  signalDummy.position.set(signal.x,.09,signal.z+side*14.2);
+  signalDummy.rotation.set(0,side<0?Math.PI:0,0);signalDummy.updateMatrix();laneArrows.setMatrixAt(laneArrowIndex++,signalDummy.matrix);
+  signalDummy.position.set(signal.x+side*14.2,.09,signal.z);
+  signalDummy.rotation.set(0,side<0?-Math.PI/2:Math.PI/2,0);signalDummy.updateMatrix();laneArrows.setMatrixAt(laneArrowIndex++,signalDummy.matrix);
+ }
+}
+stopLines.instanceMatrix.needsUpdate=true;stopLines.computeBoundingSphere();city.add(stopLines);
+laneArrows.instanceMatrix.needsUpdate=true;laneArrows.computeBoundingSphere();city.add(laneArrows);
 let signalRefresh=0;
 function updateTrafficSignals(dt){
  signalRefresh-=dt;if(signalRefresh>0)return;signalRefresh=.25;
