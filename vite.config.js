@@ -25,20 +25,25 @@ async function emitRemote(plugin, url, fileName) {
   }
 }
 
+const RAW = 'https://raw.githubusercontent.com/';
 // CC0 Kenney Car Kit for traffic; procedural cars remain as fallback.
-const KIT = 'https://raw.githubusercontent.com/autowarefoundation/auto_e2e/75e48cbe0302f60938a88083a0467e656c204b0f/Tools/DataModelConsole/web/public/assets/semantic-occupancy/kenney-car-kit/';
+const KIT = RAW + 'autowarefoundation/auto_e2e/75e48cbe0302f60938a88083a0467e656c204b0f/Tools/DataModelConsole/web/public/assets/semantic-occupancy/kenney-car-kit/';
 // High-poly player car, CC BY 4.0 (credit required).
-const HERO = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/44b6f9bdb08a5b16e92b91857ec3c87de9401dfa/Models/CarConcept/glTF-Binary/CarConcept.glb';
+const HERO = RAW + 'KhronosGroup/glTF-Sample-Assets/44b6f9bdb08a5b16e92b91857ec3c87de9401dfa/Models/CarConcept/glTF-Binary/CarConcept.glb';
 // Poly Haven HDRI (CC0).
-const SKY = 'https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/textures/equirectangular/blouberg_sunrise_2_1k.hdr';
+const SKY = RAW + 'mrdoob/three.js/r160/examples/textures/equirectangular/blouberg_sunrise_2_1k.hdr';
+// ambientCG PBR textures (CC0).
+const ASPHALT = RAW + 'HelloClyde/tesla-media-center/9d7cb51cf5ddf3e02fa8d6e1c129168d11af4aae/web/public/textures/city-sample/';
+const CONCRETE = RAW + 'luc122c/tank-game/128f1c25d6f562a87f680e7f8413e56bf77e0fe1/public/textures/concrete.webp';
 
 const vehicles = {
   name: 'pacecity-vehicles',
   transformIndexHtml: {
     order: 'pre',
     handler: html => html
-      .replace("import * as THREE from 'three';", "$&\nimport { upgradeCars } from '/src/vehicles.js';\nimport { upgradeHeroCar } from '/src/hero-car.js';\nimport { addHdriSky } from '/src/hdri-sky.js';")
+      .replace("import * as THREE from 'three';", "$&\nimport { upgradeCars } from '/src/vehicles.js';\nimport { upgradeHeroCar } from '/src/hero-car.js';\nimport { addHdriSky } from '/src/hdri-sky.js';\nimport { applyRealMaterials } from '/src/materials.js';")
       .replace('setLoadProgress(100,', 'upgradeCars(traffic);\nupgradeHeroCar(car,renderer);\naddHdriSky(car);\n$&')
+      .replace('setLoadProgress(100,', 'applyRealMaterials({roadMat,groundMat,buildingMat,sideMat,curbMat},textureAnisotropy);\n$&')
       .replace('</body>', '<div style="position:fixed;left:6px;bottom:2px;font:9px sans-serif;color:#fff8;pointer-events:none;z-index:99">Car Concept © Eric Chadwick / DGG, CC BY 4.0</div>\n$&')
   },
   async generateBundle() {
@@ -47,6 +52,10 @@ const vehicles = {
     }
     await emitRemote(this, HERO, 'assets/hero/CarConcept.glb');
     await emitRemote(this, SKY, 'assets/sky/sky.hdr');
+    await emitRemote(this, ASPHALT + 'asphalt-color.jpg', 'assets/textures/asphalt-color.jpg');
+    await emitRemote(this, ASPHALT + 'asphalt-normalgl.jpg', 'assets/textures/asphalt-normal.jpg');
+    await emitRemote(this, ASPHALT + 'asphalt-roughness.jpg', 'assets/textures/asphalt-roughness.jpg');
+    await emitRemote(this, CONCRETE, 'assets/textures/concrete.webp');
   }
 };
 
