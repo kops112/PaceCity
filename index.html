@@ -150,15 +150,15 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   const cellKey=i+','+j;if(!collisionBuckets.has(cellKey))collisionBuckets.set(cellKey,[]);collisionBuckets.get(cellKey).push(collider);
   // Dense, four-sided window grids; all windows share one instanced draw call.
   const floors=Math.max(3,Math.floor(h/4.1)),frontCols=Math.max(4,Math.floor(w/4.2)),sideCols=Math.max(4,Math.floor(d/4.2));
-  for(let f=0;f<floors;f++){
+  for(let f=0;f<floors;f+=(mobileProfile?3:2)){
    const wy=2.2+f*4.05;
-   for(let c=0;c<frontCols;c++){
+   for(let c=0;c<frontCols;c+=2){
     const offset=-w/2+2.5+c*(w-5)/Math.max(1,frontCols-1);
     for(const side of [-1,1]){
      instanceDummy.position.set(cx+offset,wy,cz+side*(d/2+.045));instanceDummy.rotation.set(0,side===1?0:Math.PI,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();windowMatrices.push(instanceDummy.matrix.clone());
     }
    }
-   for(let c=0;c<sideCols;c++){
+   for(let c=0;c<sideCols;c+=2){
     const offset=-d/2+2.5+c*(d-5)/Math.max(1,sideCols-1);
     for(const side of [-1,1]){
      instanceDummy.position.set(cx+side*(w/2+.045),wy,cz+offset);instanceDummy.rotation.set(0,side===1?Math.PI/2:-Math.PI/2,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();windowMatrices.push(instanceDummy.matrix.clone());
@@ -166,7 +166,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
    }
   }
   // A few ground-floor storefronts add recognizable street-level variety.
-  if(Math.random()<.13){
+  if(storefronts.length<48&&Math.random()<.06){
    const aw=w*.68,frontZ=cz+d/2+.12;
    cube(city,boxGeo,mat(0x183440,.24,.45),cx,2.15,frontZ,aw,3.6,.18);
    cube(city,boxGeo,mat(0x5ed6bd,.3,.2),cx,4.15,frontZ+.03,aw,.32,.2);
