@@ -213,7 +213,7 @@ function getRenderChunk(i,j){
    mixed:[0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692],
    residential:[0x9a9b91,0xb4aa98,0x7d8985,0x8c999b,0xa49b8c,0x697b80]
   };
-  renderChunks.set(key,{centerX,centerZ,district,palette:palettes[district],buildings:Array.from({length:6},()=>[]),roofs:[],windows:[],facadePillars:[],facadeBands:[],roofRims:[],balconies:[],roofPenthouses:[],roofTanks:[],roofSpines:[],trunks:[],crowns:[],lodMeshes:[]});
+  renderChunks.set(key,{centerX,centerZ,district,palette:palettes[district],buildings:Array.from({length:6},()=>[]),roofs:[],landmarkCrowns:[],landmarkBases:[],windows:[],facadePillars:[],facadeBands:[],roofRims:[],balconies:[],roofPenthouses:[],roofTanks:[],roofSpines:[],trunks:[],crowns:[],lodMeshes:[]});
  }
  return renderChunks.get(key);
 }
@@ -240,15 +240,23 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  for(let row=0;row<2;row++)for(let col=0;col<2;col++){
   const cx=blockX+(col===0?-21.5:21.5),cz=blockZ+(row===0?-21.5:21.5);
   const w=39+Math.random()*2.5,d=39+Math.random()*2.5;
-  const h=district==='commercial'
+  let h=district==='commercial'
    ?(mobileProfile?48+Math.random()*82:58+Math.random()*112)
    :district==='mixed'
     ?(mobileProfile?30+Math.random()*72:34+Math.random()*100)
-    :(mobileProfile?18+Math.random()*48:20+Math.random()*72);
+    :(mobileProfile?12+Math.random()*30:14+Math.random()*38);
+  const landmark=district==='commercial'&&Math.hypot(cx,cz)<360&&Math.random()<.12;
+  if(landmark)h=mobileProfile?148+Math.random()*38:178+Math.random()*62;
   const paletteIndex=Math.floor(Math.random()*palette.length);
-  // Five architectural silhouettes: slab, stepped tower, podium tower, narrow high-rise and broad mid-rise.
+  // Six silhouettes including rare landmark towers with a stepped crown.
   const archetype=Math.random();
-  if(archetype<.24){
+  if(landmark){
+   instanceDummy.position.set(cx,h*.16,cz);instanceDummy.scale.set(w*1.08,h*.32,d*1.08);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+   instanceDummy.position.set(cx,h*.61,cz);instanceDummy.scale.set(w*.66,h*.62,d*.66);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+   instanceDummy.position.set(cx,h*.91,cz);instanceDummy.scale.set(w*.42,h*.16,d*.42);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
+   instanceDummy.position.set(cx,h+9,cz);instanceDummy.scale.set(w*.31,13,d*.31);instanceDummy.updateMatrix();renderChunk.landmarkCrowns.push(instanceDummy.matrix.clone());
+   instanceDummy.position.set(cx,h*.34,cz);instanceDummy.scale.set(w*1.12,1.4,d*1.12);instanceDummy.updateMatrix();renderChunk.landmarkBases.push(instanceDummy.matrix.clone());
+  }else if(archetype<.24){
    instanceDummy.position.set(cx,h*.34,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w,h*.68,d);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
    instanceDummy.position.set(cx,h*.83,cz);instanceDummy.scale.set(w*.72,h*.34,d*.72);instanceDummy.updateMatrix();renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
   }else if(archetype<.46){
@@ -344,6 +352,8 @@ const buildingMat=new THREE.MeshStandardMaterial({color:0xffffff,map:facadeTextu
 const roofMat=mat(0x303c43,.9);
 for(const chunk of renderChunks.values()){
  for(let p=0;p<chunk.buildings.length;p++)if(chunk.buildings[p].length){const data=chunk.buildings[p],mesh=new THREE.InstancedMesh(boxGeo,buildingMat,data.length);mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(data.length*3),3);data.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new THREE.Color(chunk.palette[p]))});mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobileProfile;mesh.receiveShadow=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?1350:1900})}
+ if(chunk.landmarkBases.length){const baseMat=mat(0x9aa9aa,.24,.68),mesh=new THREE.InstancedMesh(boxGeo,baseMat,chunk.landmarkBases.length);chunk.landmarkBases.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?1500:2050})}
+ if(chunk.landmarkCrowns.length){const crownGeo=new THREE.CylinderGeometry(.72,.92,1,8),crownMat=mat(0x5f8991,.22,.78),mesh=new THREE.InstancedMesh(crownGeo,crownMat,chunk.landmarkCrowns.length);chunk.landmarkCrowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?1450:2000})}
  if(chunk.roofs.length){const mesh=new THREE.InstancedMesh(boxGeo,roofMat,chunk.roofs.length);chunk.roofs.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?1050:1650})}
  if(chunk.facadePillars.length){const pillarMat=mat(0xb4b9b4,.12,.78),mesh=new THREE.InstancedMesh(boxGeo,pillarMat,chunk.facadePillars.length);chunk.facadePillars.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?820:1350})}
  if(chunk.roofRims.length){const rimMat=mat(0x56636a,.18,.82),mesh=new THREE.InstancedMesh(boxGeo,rimMat,chunk.roofRims.length);chunk.roofRims.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?900:1450})}
@@ -539,12 +549,14 @@ function updateTrafficSignals(dt){
 }
 const traffic=[];
 const trafficCount=lowEndProfile?8:(mobileProfile?14:22);
+// Keep the vehicle budget fixed on phones, but bias spawns toward busier central districts.
+function randomDistrictIndex(){const roll=Math.random(),range=roll<.58?3:roll<.86?6:GRID;return Math.floor(Math.random()*(range*2+1))-range}
 const trafficColors=[0xc0c4c2,0x355e8b,0xb6a17a,0x333a44,0x9b5144,0x5c8c75];
 function trafficRotation(axis,dir){return axis==='z'?(dir>0?0:Math.PI):(dir>0?Math.PI/2:-Math.PI/2)}
 function spawnTrafficCar(n){
  const c=makeCar(trafficColors[n%trafficColors.length]);
  const axis=Math.random()<.78?'z':'x',dir=Math.random()<.5?1:-1;
- const roadIndex=Math.floor(Math.random()*(GRID*2+1))-GRID;
+ const roadIndex=randomDistrictIndex();
  const lane=3.4;
  c.userData.traffic=true;c.userData.axis=axis;c.userData.dir=dir;c.userData.roadIndex=roadIndex;
  c.userData.speed=7+Math.random()*5;c.userData.cruiseSpeed=c.userData.speed;c.userData.turnCooldown=2+Math.random()*3;c.userData.lastIntersection=null;
@@ -570,7 +582,7 @@ const pedLegs=new THREE.InstancedMesh(pedestrianLegGeo,pedestrianLegMat,pedestri
 const pedestrians=[];
 const clothingPalette=[0x344b61,0x6c5546,0x526b58,0x7b3f42,0x50545d,0x9a886d,0x354b4b];
 for(let n=0;n<pedestrianCount;n++){
- const bi=Math.floor(Math.random()*GRID*2)-GRID,bj=Math.floor(Math.random()*GRID*2)-GRID;
+ const bi=randomDistrictIndex(),bj=randomDistrictIndex();
  const cx=(bi+.5)*ROAD_SPACING,cz=(bj+.5)*ROAD_SPACING,edge=BLOCK*.5-4;
  const sidewalkRoute=[new THREE.Vector3(cx-edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz-edge),new THREE.Vector3(cx+edge,0,cz+edge),new THREE.Vector3(cx-edge,0,cz+edge)];
  const crossing=n%5===0&&trafficSignals.length>0,crossingSignal=crossing?trafficSignals[Math.floor(Math.random()*trafficSignals.length)]:null,crossingAxis=crossing?(Math.random()<.5?'x':'z'):null;
