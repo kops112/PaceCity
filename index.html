@@ -155,7 +155,7 @@ const treeTrunkGeo=new THREE.CylinderGeometry(.35,.5,4,7),treeCrownGeo=new THREE
 const buildingColliders=[];
 // Large spatial chunks allow the camera frustum to skip whole city sections.
 const renderChunks=new Map();
-function getRenderChunk(i,j){const gx=Math.floor((i+GRID)/10),gz=Math.floor((j+GRID)/10),key=gx+','+gz,startX=gx*10-GRID,startZ=gz*10-GRID,countX=Math.min(10,GRID*2+1-gx*10),countZ=Math.min(10,GRID*2+1-gz*10),spacing=BLOCK+ROAD;if(!renderChunks.has(key))renderChunks.set(key,{centerX:(startX+countX/2)*spacing,centerZ:(startZ+countZ/2)*spacing,buildings:Array.from({length:6},()=>[]),roofs:[],windows:[],trunks:[],crowns:[],lodMeshes:[]});return renderChunks.get(key)}
+function getRenderChunk(i,j){const gx=Math.floor((i+GRID)/10),gz=Math.floor((j+GRID)/10),key=gx+','+gz,startX=gx*10-GRID,startZ=gz*10-GRID,countX=Math.min(10,GRID*2+1-gx*10),countZ=Math.min(10,GRID*2+1-gz*10),spacing=BLOCK+ROAD;if(!renderChunks.has(key))renderChunks.set(key,{centerX:(startX+countX/2)*spacing,centerZ:(startZ+countZ/2)*spacing,buildings:Array.from({length:6},()=>[]),roofs:[],windows:[],facadePillars:[],roofRims:[],trunks:[],crowns:[],lodMeshes:[]});return renderChunks.get(key)}
 const collisionBuckets=new Map();
 const storefronts=[];
 const shopNames=['HARBOR CAFE','CITY MARKET','NORTHSIDE COFFEE','METRO STORE','GREEN CORNER','PACE DINER'];
@@ -176,6 +176,15 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   instanceDummy.position.set(cx,h/2,cz);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w,h,d);instanceDummy.updateMatrix();
   renderChunk.buildings[paletteIndex].push(instanceDummy.matrix.clone());
   instanceDummy.position.set(cx,h+.28,cz);instanceDummy.scale.set(w+1,.56,d+1);instanceDummy.updateMatrix();renderChunk.roofs.push(instanceDummy.matrix.clone());
+  // Architectural facade depth: corner pilasters and a raised roof parapet.
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+   instanceDummy.position.set(cx+sx*(w/2-.55),h/2,cz+sz*(d/2-.55));instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(.72,h,.72);instanceDummy.updateMatrix();renderChunk.facadePillars.push(instanceDummy.matrix.clone());
+  }
+  const rimY=h+.62,rimH=.72;
+  instanceDummy.position.set(cx,rimY,cz-d/2);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(w+1.1,rimH,.72);instanceDummy.updateMatrix();renderChunk.roofRims.push(instanceDummy.matrix.clone());
+  instanceDummy.position.set(cx,rimY,cz+d/2);instanceDummy.updateMatrix();renderChunk.roofRims.push(instanceDummy.matrix.clone());
+  instanceDummy.position.set(cx-w/2,rimY,cz);instanceDummy.scale.set(.72,rimH,d+1.1);instanceDummy.updateMatrix();renderChunk.roofRims.push(instanceDummy.matrix.clone());
+  instanceDummy.position.set(cx+w/2,rimY,cz);instanceDummy.updateMatrix();renderChunk.roofRims.push(instanceDummy.matrix.clone());
   const collider={minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2};buildingColliders.push(collider);
   const cellKey=i+','+j;if(!collisionBuckets.has(cellKey))collisionBuckets.set(cellKey,[]);collisionBuckets.get(cellKey).push(collider);
   // Dense, four-sided window grids; all windows share one instanced draw call.
@@ -220,6 +229,8 @@ const roofMat=mat(0x303c43,.9);
 for(const chunk of renderChunks.values()){
  for(let p=0;p<chunk.buildings.length;p++)if(chunk.buildings[p].length){const data=chunk.buildings[p],mesh=new THREE.InstancedMesh(boxGeo,buildingMat,data.length);mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(data.length*3),3);data.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new THREE.Color([0x78858a,0x9a9a91,0x4e626e,0xb0a28e,0x53616b,0x8d9692][p]))});mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobileProfile;mesh.receiveShadow=true;mesh.computeBoundingSphere();city.add(mesh)}
  if(chunk.roofs.length){const mesh=new THREE.InstancedMesh(boxGeo,roofMat,chunk.roofs.length);chunk.roofs.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.facadePillars.length){const pillarMat=mat(0xb4b9b4,.12,.78),mesh=new THREE.InstancedMesh(boxGeo,pillarMat,chunk.facadePillars.length);chunk.facadePillars.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+ if(chunk.roofRims.length){const rimMat=mat(0x56636a,.18,.82),mesh=new THREE.InstancedMesh(boxGeo,rimMat,chunk.roofRims.length);chunk.roofRims.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
  if(chunk.windows.length){const mesh=new THREE.InstancedMesh(windowGeo,windowMat,chunk.windows.length);chunk.windows.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:760})}
  if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
  if(chunk.crowns.length){const mesh=new THREE.InstancedMesh(treeCrownGeo,treeMat,chunk.crowns.length);chunk.crowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
