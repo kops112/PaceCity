@@ -208,7 +208,7 @@ const shopNames=['HARBOR CAFE','CITY MARKET','NORTHSIDE COFFEE','METRO STORE','G
 const storefrontFrameMat=mat(0x172630,.48,.35),storefrontGlassMat=new THREE.MeshStandardMaterial({color:0x5c9da8,metalness:.35,roughness:.22,transparent:true,opacity:.82});
 const instanceDummy=new THREE.Object3D();
 const windowGeo=new THREE.BoxGeometry(1.65,2.1,.06);
-const windowMat=new THREE.MeshStandardMaterial({color:0x253d4b,metalness:.45,roughness:.28,emissive:0x172b38,emissiveIntensity:.22});
+const windowMat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.28,roughness:.24,emissive:0x17232b,emissiveIntensity:.32});
 for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  const renderChunk=getRenderChunk(i,j);
  const blockX=(i+.5)*(BLOCK+ROAD),blockZ=(j+.5)*(BLOCK+ROAD);
@@ -319,7 +319,21 @@ for(const chunk of renderChunks.values()){
  if(chunk.roofSpines.length){const spineMat=mat(0x394950,.28,.72),mesh=new THREE.InstancedMesh(boxGeo,spineMat,chunk.roofSpines.length);chunk.roofSpines.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?850:1400})}
  if(chunk.balconies.length){const balconyMat=mat(0x66777c,.24,.62),mesh=new THREE.InstancedMesh(boxGeo,balconyMat,chunk.balconies.length);chunk.balconies.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?680:1150})}
  if(chunk.facadeBands.length){const bandMat=mat(0x65747a,.34,.52),mesh=new THREE.InstancedMesh(boxGeo,bandMat,chunk.facadeBands.length);chunk.facadeBands.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?620:1050})}
- if(chunk.windows.length){const mesh=new THREE.InstancedMesh(windowGeo,windowMat,chunk.windows.length);chunk.windows.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:760})}
+ if(chunk.windows.length){
+  const mesh=new THREE.InstancedMesh(windowGeo,windowMat,chunk.windows.length);
+  const darkGlass=new THREE.Color(0x38515d),warmGlass=new THREE.Color(0xd6a66a),coolGlass=new THREE.Color(0x7798a6);
+  chunk.windows.forEach((m,i)=>{
+   mesh.setMatrixAt(i,m);
+   // A restrained mix of occupied, reflective and unlit windows adds facade life
+   // without creating individual lights or increasing the draw-call count.
+   const seed=((i+1)*1103515245+chunk.centerX*17+chunk.centerZ*31)>>>0;
+   const sample=(seed%1000)/1000;
+   mesh.setColorAt(i,sample<.105?warmGlass:(sample<.29?coolGlass:darkGlass));
+  });
+  mesh.instanceMatrix.needsUpdate=true;
+  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?760:1050})
+ }
  if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
  if(chunk.crowns.length){const mesh=new THREE.InstancedMesh(treeCrownGeo,treeMat,chunk.crowns.length);chunk.crowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
 }
