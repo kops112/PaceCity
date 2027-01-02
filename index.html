@@ -465,6 +465,9 @@ cube(interiorGroup,boxGeo,interiorMetal,1.9,-219.35,-2.3,.45,.22,.35);
 const interiorLight=new THREE.PointLight(0xffd7a3,18,18,2);interiorLight.position.set(0,-215.7,0);interiorGroup.add(interiorLight);
 const interiorDoor=new THREE.Mesh(new THREE.BoxGeometry(1.9,2.8,.12),interiorGlass);interiorDoor.position.set(0,-218.55,6.82);interiorGroup.add(interiorDoor);
 let insideStore=false,activeStore=null,nearbyStore=null,nearCounter=false,outsideStorePosition=new THREE.Vector3(),outsideStoreHeading=0;
+let storeScanTimer=0,nearbyStoreDistance=Infinity,mapRefreshTimer=0,lastClockLabel='',lastSpeedLabel='';
+function setHTMLIfChanged(id,value){const el=$(id);if(el.innerHTML!==value)el.innerHTML=value}
+function setTextIfChanged(id,value){const el=$(id);if(el.textContent!==value)el.textContent=value}
 function enterStore(store){
  if(driving)return;
  activeStore=store;outsideStorePosition.copy(player.position);outsideStoreHeading=heading;insideStore=true;interiorDoor.rotation.y=Math.PI/2;
@@ -489,7 +492,7 @@ function update(dt){
   car.rotation.y-=steer*dt*Math.min(1.5,Math.abs(car.userData.speed)*.055)*Math.sign(car.userData.speed||1);
   car.position.add(new THREE.Vector3(Math.sin(car.rotation.y),0,Math.cos(car.rotation.y)).multiplyScalar(car.userData.speed*dt));if(resolveBuildingCollision(car,1.15))car.userData.speed=0;clampWorld(car);
   car.userData.wheels.forEach(w=>w.rotation.x+=car.userData.speed*dt*2.2);
-  $('speed').innerHTML=String(Math.round(Math.abs(car.userData.speed)*3.6)).padStart(3,'0')+'<small>KM/H</small>';
+  const speedLabel=String(Math.round(Math.abs(car.userData.speed)*3.6)).padStart(3,'0')+'<small>KM/H</small>';if(speedLabel!==lastSpeedLabel){setHTMLIfChanged('speed',speedLabel);lastSpeedLabel=speedLabel}
   player.position.copy(car.position);
  }else{
   const ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
@@ -507,7 +510,7 @@ function update(dt){
   torso.position.y=1.35+(moving?Math.sin(clock*13)*.035:0);
   legs.forEach((l,i)=>{l.rotation.x=moving?Math.sin(clock*13+i*Math.PI)*.55:0});
   arms.forEach((a,i)=>{a.rotation.x=moving?Math.sin(clock*13+i*Math.PI+Math.PI)*.4:0});
-  $('speed').innerHTML='---<small>ON FOOT</small>';
+  if(lastSpeedLabel!=='---<small>ON FOOT</small>'){setHTMLIfChanged('speed','---<small>ON FOOT</small>');lastSpeedLabel='---<small>ON FOOT</small>'}
  }
  updateTrafficSignals(dt);
  updateTraffic(dt);
@@ -519,14 +522,15 @@ function update(dt){
  camera.position.lerp(desired,1-Math.exp(-dt*5));camera.lookAt(target.x,target.y+1.35,target.z);
  const localX=Math.abs(target.x),localZ=Math.abs(target.z);
  if(insideStore){$('district').textContent=activeStore.name}else{$('district').textContent=(localX<130&&localZ<130?'CENTRAL DOWNTOWN':localX>LIMIT-130?'WATERFRONT DISTRICT':'MIDTOWN DISTRICT')}
- nearbyStore=null;let nearestDistance=Infinity;
- if(!driving&&!insideStore){for(const store of storefronts){const d=player.position.distanceTo(store.position);if(d<nearestDistance){nearestDistance=d;nearbyStore=store}}}
+ storeScanTimer-=dt;
+ if(driving||insideStore){nearbyStore=null;nearbyStoreDistance=Infinity;storeScanTimer=0}
+ else if(storeScanTimer<=0){storeScanTimer=.2;nearbyStore=null;nearbyStoreDistance=Infinity;for(const store of storefronts){const dx=player.position.x-store.position.x,dz=player.position.z-store.position.z,d2=dx*dx+dz*dz;if(d2<nearbyStoreDistance){nearbyStoreDistance=d2;nearbyStore=store}}nearbyStoreDistance=Math.sqrt(nearbyStoreDistance)}
  if(insideStore){nearCounter=Math.hypot(player.position.x,player.position.z+2.4)<2.8;if(nearCounter){$('prompt').innerHTML='<b>E / TALK</b> · 직원과 대화하기';$('interactBtn').textContent='TALK'}else{$('prompt').innerHTML='<b>E / EXIT</b> · 가게 밖으로 나가기';$('interactBtn').textContent='EXIT'}$('prompt').style.display='block'}
- else if(nearbyStore&&nearestDistance<6.5){$('prompt').innerHTML='<b>E / ENTER</b> · '+nearbyStore.name+' 입장';$('prompt').style.display='block';$('interactBtn').textContent='SHOP'}
+ else if(nearbyStore&&nearbyStoreDistance<6.5){$('prompt').innerHTML='<b>E / ENTER</b> · '+nearbyStore.name+' 입장';$('prompt').style.display='block';$('interactBtn').textContent='SHOP'}
  else if(!driving&&player.position.distanceTo(car.position)<5.2){$('prompt').innerHTML='<b>E / ENTER</b> · 차량 탑승';$('prompt').style.display='block';$('interactBtn').textContent='CAR'}
  else{$('prompt').style.display='none';$('interactBtn').textContent=driving?'EXIT':'ENTER'}
- $('clock').textContent='16:'+String(Math.floor((clock*2)%60)).padStart(2,'0');
- if(!insideStore)drawMap(target);
+ const clockLabel='16:'+String(Math.floor((clock*2)%60)).padStart(2,'0');if(clockLabel!==lastClockLabel){setTextIfChanged('clock',clockLabel);lastClockLabel=clockLabel}
+ mapRefreshTimer-=dt;if(!insideStore&&mapRefreshTimer<=0){mapRefreshTimer=.1;drawMap(target)}
 }
 const mapBaseCanvas=document.createElement('canvas');mapBaseCanvas.width=264;mapBaseCanvas.height=264;
 const mapBaseCtx=mapBaseCanvas.getContext('2d');
