@@ -194,19 +194,22 @@ for(let p=0;p<buildingMatrices.length;p++){
  buildings.instanceMatrix.needsUpdate=true;buildings.instanceColor.needsUpdate=true;buildings.castShadow=!mobileProfile;buildings.receiveShadow=true;city.add(buildings);
 }
 if(roofMatrices.length){const roofs=new THREE.InstancedMesh(boxGeo,mat(0x303c43,.9),roofMatrices.length);roofMatrices.forEach((m,i)=>roofs.setMatrixAt(i,m));roofs.instanceMatrix.needsUpdate=true;city.add(roofs)}
-if(windowMatrices.length){const windows=new THREE.InstancedMesh(windowGeo,windowMat,windowMatrices.length);windowMatrices.forEach((m,i)=>windows.setMatrixAt(i,m));windows.instanceMatrix.needsUpdate=true;windows.frustumCulled=false;city.add(windows)}
+if(windowMatrices.length){const windows=new THREE.InstancedMesh(windowGeo,windowMat,windowMatrices.length);windowMatrices.forEach((m,i)=>windows.setMatrixAt(i,m));windows.instanceMatrix.needsUpdate=true;windows.computeBoundingSphere();city.add(windows)}
 if(treeTrunkMatrices.length){const trunks=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,treeTrunkMatrices.length);treeTrunkMatrices.forEach((m,i)=>trunks.setMatrixAt(i,m));trunks.instanceMatrix.needsUpdate=true;city.add(trunks)}
 if(treeCrownMatrices.length){const crowns=new THREE.InstancedMesh(treeCrownGeo,treeMat,treeCrownMatrices.length);treeCrownMatrices.forEach((m,i)=>crowns.setMatrixAt(i,m));crowns.instanceMatrix.needsUpdate=true;city.add(crowns)}
 // waterfront promenade and piers
 for(let x=-LIMIT;x<=LIMIT;x+=120){cube(city,boxGeo,sideMat,x,.1,LIMIT+30,72,.35,12);}
-// lamps along streets
+// Streetlights are instanced to keep mobile draw calls low.
+const streetPoleGeo=new THREE.CylinderGeometry(.12,.18,7,8),streetArmGeo=new THREE.BoxGeometry(2,.18,.5),streetBulbGeo=new THREE.SphereGeometry(.25,8,8);
+const streetMetalMat=mat(0x26333b,.4,.7),streetPoleMatrices=[],streetArmMatrices=[],streetBulbMatrices=[];
 for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
  const x=i*(BLOCK+ROAD)+ROAD/2+2,z=j*(BLOCK+ROAD)+ROAD/2+2;
- const poleMat=mat(0x26333b,.4,.7);
- cube(city,new THREE.CylinderGeometry(.12,.18,7,8),poleMat,x,3.5,z,1,1,1);
- cube(city,new THREE.BoxGeometry(2,.18,.5),poleMat,x+0.8,7,z,1,1,1);
- const bulb=new THREE.Mesh(new THREE.SphereGeometry(.25,8,8),lampMat);bulb.position.set(x+1.5,6.9,z);city.add(bulb);
+ instanceDummy.position.set(x,3.5,z);instanceDummy.rotation.set(0,0,0);instanceDummy.scale.set(1,1,1);instanceDummy.updateMatrix();streetPoleMatrices.push(instanceDummy.matrix.clone());
+ instanceDummy.position.set(x+.8,7,z);instanceDummy.updateMatrix();streetArmMatrices.push(instanceDummy.matrix.clone());
+ instanceDummy.position.set(x+1.5,6.9,z);instanceDummy.updateMatrix();streetBulbMatrices.push(instanceDummy.matrix.clone());
 }
+function addStreetInstances(geometry,material,matrices){const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh)}
+addStreetInstances(streetPoleGeo,streetMetalMat,streetPoleMatrices);addStreetInstances(streetArmGeo,streetMetalMat,streetArmMatrices);addStreetInstances(streetBulbGeo,lampMat,streetBulbMatrices);
 // player rig
 const player=new THREE.Group();scene.add(player);
 const skin=mat(0xd1a17e), jacket=mat(0x243d4c), pants=mat(0x202832), shoes=mat(0x111820);
@@ -246,10 +249,10 @@ const signalPoles=new THREE.InstancedMesh(signalPoleGeo,signalPoleMat,trafficSig
 const signalHousings=new THREE.InstancedMesh(signalHousingGeo,signalHousingMat,trafficSignals.length*2);
 const verticalSignalLamps=new THREE.InstancedMesh(signalLampGeo,signalLampMat,trafficSignals.length);
 const horizontalSignalLamps=new THREE.InstancedMesh(signalLampGeo,signalLampMat,trafficSignals.length);
-[signalPoles,signalHousings,verticalSignalLamps,horizontalSignalLamps].forEach(m=>{m.frustumCulled=false;city.add(m)});
+[signalPoles,signalHousings,verticalSignalLamps,horizontalSignalLamps].forEach(m=>{city.add(m)});
 const crosswalkGeo=new THREE.BoxGeometry(ROAD,.025,.55);
 const crosswalks=new THREE.InstancedMesh(crosswalkGeo,lineMat,trafficSignals.length*24);
-crosswalks.frustumCulled=false;city.add(crosswalks);
+city.add(crosswalks);
 let signalPoleIndex=0,signalStripeIndex=0;
 for(let i=0;i<trafficSignals.length;i++){
  const signal=trafficSignals[i];
@@ -525,27 +528,35 @@ function update(dt){
  $('clock').textContent='16:'+String(Math.floor((clock*2)%60)).padStart(2,'0');
  if(!insideStore)drawMap(target);
 }
+const mapBaseCanvas=document.createElement('canvas');mapBaseCanvas.width=264;mapBaseCanvas.height=264;
+const mapBaseCtx=mapBaseCanvas.getContext('2d');
+const mapScale=248/(2*LIMIT+ROAD*2);
+mapBaseCtx.fillStyle='#0b1c29';mapBaseCtx.fillRect(0,0,264,264);mapBaseCtx.save();mapBaseCtx.translate(132,132);
+mapBaseCtx.fillStyle='#17384a';mapBaseCtx.fillRect(-124,-124,248,248);mapBaseCtx.fillStyle='#303b43';
+for(let i=-GRID;i<=GRID;i++){const v=i*(BLOCK+ROAD)*mapScale;mapBaseCtx.fillRect(-124,v-ROAD*mapScale/2,248,ROAD*mapScale);mapBaseCtx.fillRect(v-ROAD*mapScale/2,-124,ROAD*mapScale,248)}
+mapBaseCtx.fillStyle='#536b62';for(let i=-GRID;i<GRID;i++)for(let j=-GRID;j<GRID;j++)mapBaseCtx.fillRect((i+.5)*(BLOCK+ROAD)*mapScale-BLOCK*mapScale/2,(j+.5)*(BLOCK+ROAD)*mapScale-BLOCK*mapScale/2,BLOCK*mapScale,BLOCK*mapScale);
+mapBaseCtx.restore();
 function drawMap(p){
- const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,264,264);ctx.fillStyle='#0b1c29';ctx.fillRect(0,0,264,264);
- const scale=248/(2*LIMIT+ROAD*2);
- ctx.save();ctx.translate(132,132);
- ctx.fillStyle='#17384a';ctx.fillRect(-124,-124,248,248);
- ctx.fillStyle='#303b43';
- for(let i=-GRID;i<=GRID;i++){const v=i*(BLOCK+ROAD)*scale;ctx.fillRect(-124,v-ROAD*scale/2,248,ROAD*scale);ctx.fillRect(v-ROAD*scale/2,-124,ROAD*scale,248)}
- ctx.fillStyle='#536b62';for(let i=-GRID;i<GRID;i++)for(let j=-GRID;j<GRID;j++)ctx.fillRect((i+.5)*(BLOCK+ROAD)*scale-BLOCK*scale/2,(j+.5)*(BLOCK+ROAD)*scale-BLOCK*scale/2,BLOCK*scale,BLOCK*scale);
- ctx.fillStyle='#5ee6c4';ctx.beginPath();ctx.arc(p.x*scale,p.z*scale,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d5fff5';ctx.lineWidth=1.5;ctx.stroke();
- ctx.restore();
+ const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,264,264);ctx.drawImage(mapBaseCanvas,0,0);
+ ctx.save();ctx.translate(132,132);ctx.fillStyle='#5ee6c4';ctx.beginPath();ctx.arc(p.x*mapScale,p.z*mapScale,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d5fff5';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
 }
 $('loading').style.display='none';$('hud').style.display='block';$('progress').style.width='100%';
 say('PaceCity에 오신 것을 환영합니다');
 const isMobile=mobileProfile;
 if(isMobile)$('hint').innerHTML='<b>왼쪽 패드</b> 이동 · <b>RUN</b> 달리기<br><b>SHOP / CAR</b> 상호작용 · <b>LOOK</b> 시점 조작';
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clockObj.getDelta(),.04);update(dt);renderer.render(scene,camera)}
-animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,maxPixelRatio))});
+let animationFrameId=0,currentPixelRatio=Math.min(devicePixelRatio,maxPixelRatio);
+let perfWindowStart=performance.now(),perfFrameCount=0;
+const minPixelRatio=mobileProfile?(lowEndProfile?.75:.82):1.0;
+function setRenderResolution(nextRatio){const next=Math.max(minPixelRatio,Math.min(maxPixelRatio,nextRatio));if(Math.abs(next-currentPixelRatio)<.025)return;currentPixelRatio=next;renderer.setPixelRatio(currentPixelRatio);renderer.setSize(innerWidth,innerHeight,false)}
+function samplePerformance(now){if(!mobileProfile)return;perfFrameCount++;const elapsed=now-perfWindowStart;if(elapsed<2200)return;const fps=perfFrameCount*1000/elapsed;if(fps<43)setRenderResolution(currentPixelRatio-.10);else if(fps>57)setRenderResolution(currentPixelRatio+.05);perfWindowStart=now;perfFrameCount=0}
+function animate(now){if(document.hidden){animationFrameId=0;return}animationFrameId=requestAnimationFrame(animate);const dt=Math.min(clockObj.getDelta(),.04);update(dt);renderer.render(scene,camera);samplePerformance(now||performance.now())}
+function startRenderLoop(){if(animationFrameId||document.hidden)return;clockObj.getDelta();animationFrameId=requestAnimationFrame(animate)}
+function stopRenderLoop(){if(animationFrameId){cancelAnimationFrame(animationFrameId);animationFrameId=0}clockObj.getDelta()}
+startRenderLoop();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
 // Prevent stuck touch actions when the browser cancels a pointer gesture.
 addEventListener('pointerup',()=>{runTouch=false;keys.Space=false});addEventListener('pointercancel',()=>{runTouch=false;keys.Space=false});
-// Stop rendering while the Android app is backgrounded.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)clockObj.getDelta()});
+// Pause GPU/CPU work in the background and reset held controls before resuming.
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRenderLoop();runTouch=false;joy.x=0;joy.y=0;Object.keys(keys).forEach(k=>keys[k]=false)}else{perfWindowStart=performance.now();perfFrameCount=0;startRenderLoop()}});
 </script>
 </body></html>
