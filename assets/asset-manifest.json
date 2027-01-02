@@ -109,6 +109,26 @@
       ],
       "localFiles": [],
       "notes": "Weathered concrete brick facade candidate. Not yet shipped."
+    },
+    {
+      "id": "quaternius-modular-humans",
+      "name": "Quaternius Ultimate Modular Men & Women",
+      "creator": "Quaternius",
+      "source": "https://github.com/agentkaerf/FreeModels/tree/db3df04d1e4714298a09510b26fb6de6645138a2",
+      "license": "CC0-1.0",
+      "status": "downloaded-by-build-workflows",
+      "intendedUse": [
+        "detailed nearby pedestrians",
+        "rigged humanoid walk and idle animations",
+        "diverse face, hair, skin and clothing variants"
+      ],
+      "localFiles": [
+        "public/assets/characters/quaternius_male_casual.gltf",
+        "public/assets/characters/quaternius_male_hoodie.gltf",
+        "public/assets/characters/quaternius_female_casual.gltf",
+        "public/assets/characters/quaternius_female_formal.gltf"
+      ],
+      "notes": "Four GLTF models are downloaded from a pinned FreeModels mirror revision during Android and Pages builds. Original author Quaternius. CC0 1.0 verified from both pack license files. Far pedestrians retain instanced fallback."
     }
   ]
 }
