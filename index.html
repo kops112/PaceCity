@@ -121,6 +121,33 @@ for(let i=-GRID;i<=GRID;i++){
   cube(city,new THREE.BoxGeometry(.22,.025,8),lineMat,p+d*4,.06,q);
  }
 }
+// Raised curbs, road-edge paint and storm drains: batched for mobile rendering.
+const curbMat=mat(0x9aa3a3,.15,.88),edgeLineMat=mat(0xd8d4c8,.05,.72),drainMat=mat(0x263238,.35,.8);
+const curbGeo=new THREE.BoxGeometry(1,1,1),curbCount=(GRID*2+1)*4;
+const curbInstances=new THREE.InstancedMesh(curbGeo,curbMat,curbCount);
+const edgeInstances=new THREE.InstancedMesh(curbGeo,edgeLineMat,curbCount);
+const drainCount=(GRID*2)*(GRID*2+1)*4;
+const drainInstances=new THREE.InstancedMesh(curbGeo,drainMat,drainCount);
+const roadDetailDummy=new THREE.Object3D();
+let curbIndex=0,drainIndex=0;
+for(let i=-GRID;i<=GRID;i++){
+ const p=i*(BLOCK+ROAD),span=2*LIMIT+ROAD;
+ for(const side of [-1,1]){
+  roadDetailDummy.position.set(0,.105,p+side*8.72);roadDetailDummy.rotation.set(0,0,0);roadDetailDummy.scale.set(span,.28,.48);roadDetailDummy.updateMatrix();curbInstances.setMatrixAt(curbIndex,roadDetailDummy.matrix);
+  roadDetailDummy.position.set(0,.066,p+side*7.35);roadDetailDummy.scale.set(span,.035,.13);roadDetailDummy.updateMatrix();edgeInstances.setMatrixAt(curbIndex,roadDetailDummy.matrix);curbIndex++;
+  roadDetailDummy.position.set(p+side*8.72,.105,0);roadDetailDummy.rotation.set(0,Math.PI/2,0);roadDetailDummy.scale.set(span,.28,.48);roadDetailDummy.updateMatrix();curbInstances.setMatrixAt(curbIndex,roadDetailDummy.matrix);
+  roadDetailDummy.position.set(p+side*7.35,.066,0);roadDetailDummy.scale.set(span,.035,.13);roadDetailDummy.updateMatrix();edgeInstances.setMatrixAt(curbIndex,roadDetailDummy.matrix);curbIndex++;
+ }
+}
+for(let i=-GRID;i<GRID;i++)for(let j=-GRID;j<=GRID;j++){
+ const mid=(i+.5)*(BLOCK+ROAD),p=j*(BLOCK+ROAD);
+ for(const side of [-1,1]){
+  roadDetailDummy.position.set(mid,.075,p+side*8.25);roadDetailDummy.rotation.set(0,0,0);roadDetailDummy.scale.set(2.2,.045,.34);roadDetailDummy.updateMatrix();drainInstances.setMatrixAt(drainIndex++,roadDetailDummy.matrix);
+  roadDetailDummy.position.set(p+side*8.25,.075,mid);roadDetailDummy.rotation.set(0,Math.PI/2,0);roadDetailDummy.scale.set(2.2,.045,.34);roadDetailDummy.updateMatrix();drainInstances.setMatrixAt(drainIndex++,roadDetailDummy.matrix);
+ }
+}
+curbInstances.count=curbIndex;edgeInstances.count=curbIndex;drainInstances.count=drainIndex;
+[curbInstances,edgeInstances,drainInstances].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();city.add(m)});
 // sidewalks, plazas, streetlights and planted trees
 const treeMat=mat(0x315d43),trunkMat=mat(0x594638),lampMat=new THREE.MeshStandardMaterial({color:0xffe1a1,emissive:0xffc66b,emissiveIntensity:1.3});
 // Repeated city details are batched into instanced meshes to reduce draw calls.
