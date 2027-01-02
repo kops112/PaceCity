@@ -23,8 +23,7 @@ const [{ nodeLibrary }, { buildHuman }, { randomParams, yearsToAge }, { planExpo
   load('src/core/human.ts'),
   load('src/core/params.ts'),
   load('src/export/index.ts'),
-  load('src/export/plan.ts'),
-].slice(0, 4));
+]);
 
 const lib = await nodeLibrary();
 await mkdir(outDir, { recursive: true });
