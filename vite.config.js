@@ -15,31 +15,40 @@ const hoistFurnitureMats = {
   }
 };
 
-// CC0 Kenney Car Kit: bundled into the build, procedural cars remain as fallback.
+async function emitRemote(plugin, url, fileName) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    plugin.emitFile({ type: 'asset', fileName, source: new Uint8Array(await res.arrayBuffer()) });
+  } catch (error) {
+    plugin.warn(`asset skipped: ${fileName} (${error.message})`);
+  }
+}
+
+// CC0 Kenney Car Kit for traffic; procedural cars remain as fallback.
 const KIT = 'https://raw.githubusercontent.com/autowarefoundation/auto_e2e/75e48cbe0302f60938a88083a0467e656c204b0f/Tools/DataModelConsole/web/public/assets/semantic-occupancy/kenney-car-kit/';
-const kenneyVehicles = {
-  name: 'kenney-vehicles',
+// High-poly player car, CC BY 4.0 (credit required).
+const HERO = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/44b6f9bdb08a5b16e92b91857ec3c87de9401dfa/Models/CarConcept/glTF-Binary/CarConcept.glb';
+
+const vehicles = {
+  name: 'pacecity-vehicles',
   transformIndexHtml: {
     order: 'pre',
     handler: html => html
-      .replace("import * as THREE from 'three';", "$&\nimport { upgradeCars } from '/src/vehicles.js';")
-      .replace('setLoadProgress(100,', 'upgradeCars([car,...traffic]);\n$&')
+      .replace("import * as THREE from 'three';", "$&\nimport { upgradeCars } from '/src/vehicles.js';\nimport { upgradeHeroCar } from '/src/hero-car.js';")
+      .replace('setLoadProgress(100,', 'upgradeCars(traffic);\nupgradeHeroCar(car,renderer);\n$&')
+      .replace('</body>', '<div style="position:fixed;left:6px;bottom:2px;font:9px sans-serif;color:#fff8;pointer-events:none;z-index:99">Car Concept © Eric Chadwick / DGG, CC BY 4.0</div>\n$&')
   },
   async generateBundle() {
     for (const file of ['sedan-sports.glb', 'suv-luxury.glb', 'van.glb', 'Textures/colormap.png', 'License.txt']) {
-      try {
-        const res = await fetch(KIT + file);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        this.emitFile({ type: 'asset', fileName: `assets/vehicles/${file}`, source: new Uint8Array(await res.arrayBuffer()) });
-      } catch (error) {
-        this.warn(`vehicle asset skipped: ${file} (${error.message})`);
-      }
+      await emitRemote(this, KIT + file, `assets/vehicles/${file}`);
     }
+    await emitRemote(this, HERO, 'assets/hero/CarConcept.glb');
   }
 };
 
 export default defineConfig({
   base: './',
-  plugins: [hoistFurnitureMats, kenneyVehicles],
+  plugins: [hoistFurnitureMats, vehicles],
   build: { outDir: 'dist', emptyOutDir: true, target: 'es2020', assetsInlineLimit: 4096 }
 });
