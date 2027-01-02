@@ -260,7 +260,7 @@ addStreetInstances(streetPoleGeo,streetMetalMat,streetPoleMatrices);addStreetIns
 // Transit stops and public seating. All repeated parts are instanced for mobile draw-call efficiency.
 const furnitureDark=mat(0x26343b,.48,.68),furnitureMetal=mat(0x53636a,.42,.72),benchWood=mat(0x80664b,.12,.68);
 const shelterGlass=new THREE.MeshStandardMaterial({color:0x8ab9bd,metalness:.28,roughness:.2,transparent:true,opacity:.48});
-const shelterRoofGeo=new THREE.BoxGeometry(1,1,1),shelterPanelGeo=new THREE.BoxGeometry(1,1,1),benchGeo=new THREE.BoxGeometry(1,1,1);
+const shelterRoofGeo=new THREE.BoxGeometry(1,1,1),shelterPanelGeo=new THREE.BoxGeometry(1,1,1),benchGeo=new THREE.BoxGeometry(1,1,1),stopPoleGeo=new THREE.CylinderGeometry(.5,.5,1,7);
 const shelterRoof=[],shelterBack=[],shelterSide=[],shelterPosts=[],stopPoles=[],stopBoards=[],benchSeats=[],benchBacks=[],benchLegs=[];
 function furnitureMatrix(list,x,y,z,sx,sy,sz,ry=0){instanceDummy.position.set(x,y,z);instanceDummy.rotation.set(0,ry,0);instanceDummy.scale.set(sx,sy,sz);instanceDummy.updateMatrix();list.push(instanceDummy.matrix.clone())}
 for(let i=-GRID;i<=GRID;i+=3)for(let j=-GRID;j<GRID;j+=3){
@@ -284,7 +284,7 @@ addStreetInstances(shelterRoofGeo,furnitureDark,shelterRoof);
 addStreetInstances(shelterPanelGeo,shelterGlass,shelterBack);
 addStreetInstances(shelterPanelGeo,shelterGlass,shelterSide);
 addStreetInstances(shelterPanelGeo,furnitureMetal,shelterPosts);
-addStreetInstances(streetPoleGeo,furnitureMetal,stopPoles);
+addStreetInstances(stopPoleGeo,furnitureMetal,stopPoles);
 addStreetInstances(shelterPanelGeo,furnitureDark,stopBoards);
 addStreetInstances(benchGeo,benchWood,benchSeats);
 addStreetInstances(benchGeo,benchWood,benchBacks);
