@@ -311,7 +311,7 @@ for(let i=-GRID;i<=GRID;i++)for(let j=-GRID;j<=GRID;j++){
   const floors=Math.max(3,Math.floor(h/4.1));
   for(let f=0;f<floors;f+=(mobileProfile?3:2)){
    const wy=2.2+f*4.05;
-   const facadeScale=(archetype<.24&&wy>h*.68)||(archetype>=.24&&archetype<.46&&wy>h*.24)||archetype>=.46&&archetype<.64?.72:1;
+   const facadeScale=landmark?(wy<h*.32?1:wy<h*.78?.66:.42):((archetype<.24&&wy>h*.68)||(archetype>=.24&&archetype<.46&&wy>h*.24)||archetype>=.46&&archetype<.64?.72:1);
    const fw=w*facadeScale,fd=d*facadeScale,frontCols=Math.max(4,Math.floor(fw/4.2)),sideCols=Math.max(4,Math.floor(fd/4.2));
    for(let c=0;c<frontCols;c+=2){
     const offset=-fw/2+2.5+c*(fw-5)/Math.max(1,frontCols-1);
