@@ -3,7 +3,8 @@
   "appName": "PaceCity",
   "webDir": "dist",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "url": "https://kops112.github.io/PaceCity/"
   },
   "android": {
     "allowMixedContent": false
