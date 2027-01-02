@@ -22,6 +22,17 @@
 #crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;border:1px solid #ffffff88;border-radius:50%;transform:translate(-50%,-50%);display:none}
 #starttip{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);font-size:10px;color:#a9bac7;letter-spacing:.08em;text-align:center;width:90%}
 @media(pointer:fine){#starttip{display:block}}@media(pointer:coarse){#touch{display:block}#starttip{display:none}#mapbox{width:112px;height:112px;top:65px}}
+#mapbox{cursor:pointer;pointer-events:auto;touch-action:manipulation}
+#fullMap{position:fixed;inset:0;z-index:150;display:none;flex-direction:column;align-items:center;justify-content:center;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));background:rgba(4,12,20,.97);pointer-events:auto;touch-action:pan-y}
+#fullMap.open{display:flex}.fullmap-head{width:min(900px,100%);display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.fullmap-head b{display:block;font-size:18px;letter-spacing:.14em}.fullmap-head small{display:block;color:#9eb4c2;font-size:10px;letter-spacing:.14em;margin-top:4px}
+#mapClose{border:1px solid #ffffff35;border-radius:10px;padding:10px 14px;background:#1a2c39;color:white;font-weight:700}
+#bigMap{width:min( min(88vw,72vh),900px);height:auto;max-height:72vh;aspect-ratio:1;border:1px solid #ffffff30;border-radius:16px;background:#0b1c29;touch-action:pan-y}
+.map-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:14px;color:#d0dce4;font-size:11px}
+#touch .act[hidden]{display:none!important}
+#touch .actions{grid-template-columns:repeat(2,58px)}
+#touch .act.context{background:#37cdb0;color:#06221b;border-color:#a5fff0}
+@media(pointer:coarse){#mapbox{width:112px;height:112px;top:65px}}
+
 
 #creditsBtn{border:1px solid rgba(255,255,255,.24);background:rgba(12,22,30,.72);color:#eaf3f7;border-radius:999px;width:32px;height:32px;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
 #creditsPanel[hidden]{display:none}
@@ -36,6 +47,7 @@
 <div id="hud">
  <div class="top"><div><div class="brand">PACE<b>CITY</b></div><div class="location" id="district">DOWNTOWN DISTRICT</div></div><div class="stats"><div class="pill">MODE <strong id="mode">ON FOOT</strong></div><div class="pill">TIME <strong id="clock">16:40</strong></div><button id="creditsBtn" type="button" aria-label="에셋 크레딧" title="에셋 크레딧">ⓘ</button></div></div>
  <div id="mapbox"><canvas id="map" width="264" height="264"></canvas><div class="map-label">CITY MAP</div></div>
+ <div id="fullMap" aria-hidden="true"><div class="fullmap-head"><div><b>PACE CITY</b><small>WORLD MAP · 장소 안내</small></div><button id="mapClose" type="button">닫기 ✕</button></div><canvas id="bigMap" width="900" height="900"></canvas><div class="map-legend"><span>● 플레이어</span><span>⌂ 가게</span><span>◆ 차량</span><span>▰ 도로</span></div></div>
  <div id="crosshair"></div><div id="toast"></div><div id="prompt"></div>
  <div id="bottom"><div class="hint" id="hint"><b>WASD</b> 이동 · <b>SHIFT</b> 달리기<br><b>E</b> 차량 탑승 / 내리기 · <b>마우스</b> 시점</div><div class="speed" id="speed">000<small>KM/H</small></div></div>
  <div id="touch"><div class="stick" id="stick"><div class="nub" id="nub"></div></div><div class="actions"><button class="act" id="runBtn">RUN</button><button class="act primary" id="interactBtn">ENTER</button><button class="act" id="brakeBtn">BRAKE</button><button class="act" id="lookBtn">LOOK</button></div></div>
@@ -944,10 +956,20 @@ stick.addEventListener('pointerup',resetStick);
 stick.addEventListener('pointercancel',resetStick);
 stick.addEventListener('lostpointercapture',resetStick);
 function moveStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.min(43,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joy.x=Math.cos(a)*len/43;joy.y=Math.sin(a)*len/43;nub.style.transform='translate('+Math.cos(a)*len+'px,'+Math.sin(a)*len+'px)'}
-$('runBtn').addEventListener('pointerdown',()=>runTouch=true);$('runBtn').addEventListener('pointerup',()=>runTouch=false);
+$('runBtn').addEventListener('pointerdown',()=>runTouch=true);$('runBtn').addEventListener('pointerup',()=>runTouch=false);$('runBtn').addEventListener('pointercancel',()=>runTouch=false);$('runBtn').addEventListener('lostpointercapture',()=>runTouch=false);
 $('interactBtn').addEventListener('click',toggleVehicle);
-$('brakeBtn').addEventListener('pointerdown',()=>keys.Space=true);$('brakeBtn').addEventListener('pointerup',()=>keys.Space=false);
+$('brakeBtn').addEventListener('pointerdown',()=>keys.Space=true);$('brakeBtn').addEventListener('pointerup',()=>keys.Space=false);$('brakeBtn').addEventListener('pointercancel',()=>keys.Space=false);
 $('lookBtn').addEventListener('pointerdown',()=>lookTouch=!lookTouch);
+function refreshActionButtons(){
+ const run=$('runBtn'),interact=$('interactBtn'),brake=$('brakeBtn'),look=$('lookBtn');
+ const water=!driving&&!insideStore&&Math.max(Math.abs(player.position.x),Math.abs(player.position.z))>WATER_SHORE;
+ run.hidden=insideStore;run.textContent=driving?'GAS':'RUN';
+ brake.hidden=!driving&&!water;brake.textContent=water?'DIVE':'BRAKE';
+ interact.hidden=!(driving||insideStore||(nearbyStore&&nearbyStoreDistance<6.5)||(!driving&&player.position.distanceTo(car.position)<5.2));
+ interact.textContent=insideStore?(nearCounter?'TALK':'EXIT'):driving?'EXIT':(nearbyStore&&nearbyStoreDistance<6.5?'SHOP':'CAR');
+ interact.classList.toggle('context',!interact.hidden);
+ look.hidden=insideStore;
+}
 renderer.domElement.addEventListener('click',()=>{if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()});
 addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){camYaw-=e.movementX*.0025;camPitch=THREE.MathUtils.clamp(camPitch+e.movementY*.0018,-.12,.72)}});
 renderer.domElement.addEventListener('touchstart',e=>{if(lookTouch&&e.touches.length){const t=e.touches[0];lastTouch={x:t.clientX,y:t.clientY}}},{passive:true});
@@ -1040,12 +1062,12 @@ function enterStore(store){
  marketInterior.visible=/MARKET|GREEN CORNER/.test(storeName);
  convenienceInterior.visible=!cafeInterior.visible&&!marketInterior.visible;
  player.position.set(0,-220,4.45);player.rotation.y=0;heading=0;velocity.set(0,0,0);
- $('district').textContent=store.name;$('mapbox').style.display='none';$('mode').textContent='IN STORE';setTextIfChanged('interactBtn','EXIT');
+ $('district').textContent=store.name;$('mapbox').style.display='none';$('mode').textContent='IN STORE';setTextIfChanged('interactBtn','EXIT');refreshActionButtons();
  setHTMLIfChanged('prompt','<b>E / EXIT</b> · 가게 밖으로 나가기');$('prompt').style.display='block';say(store.name+'에 입장했습니다');
 }
 function leaveStore(){
  insideStore=false;nearCounter=false;interiorDoor.rotation.y=0;cafeInterior.visible=false;marketInterior.visible=false;convenienceInterior.visible=false;player.position.copy(outsideStorePosition);heading=outsideStoreHeading;player.rotation.y=heading;velocity.set(0,0,0);
- $('mapbox').style.display='block';$('mode').textContent='ON FOOT';$('interactBtn').textContent='ENTER';$('prompt').style.display='none';say('가게에서 나왔습니다');activeStore=null;
+ $('mapbox').style.display='block';$('mode').textContent='ON FOOT';$('interactBtn').textContent='ENTER';$('prompt').style.display='none';refreshActionButtons();say('가게에서 나왔습니다');activeStore=null;
 }
 const clockObj=new THREE.Clock();
 let cityLodTimer=0;
@@ -1116,7 +1138,8 @@ function update(dt){
  if(insideStore){nearCounter=Math.hypot(player.position.x,player.position.z+2.4)<2.8;if(nearCounter){setHTMLIfChanged('prompt','<b>E / TALK</b> · 직원과 대화하기');setTextIfChanged('interactBtn','TALK')}else{setHTMLIfChanged('prompt','<b>E / EXIT</b> · 가게 밖으로 나가기');setTextIfChanged('interactBtn','EXIT')}$('prompt').style.display='block'}
  else if(nearbyStore&&nearbyStoreDistance<6.5){setHTMLIfChanged('prompt','<b>E / ENTER</b> · '+nearbyStore.name+' 입장');$('prompt').style.display='block';setTextIfChanged('interactBtn','SHOP')}
  else if(!driving&&player.position.distanceTo(car.position)<5.2){setHTMLIfChanged('prompt','<b>E / ENTER</b> · 차량 탑승');$('prompt').style.display='block';setTextIfChanged('interactBtn','CAR')}
- else{$('prompt').style.display='none';setTextIfChanged('interactBtn',driving?'EXIT':'ENTER')}
+ else{$('prompt').style.display='none'}
+ refreshActionButtons();
  const displayHour=Math.floor(gameMinutes/60),displayMinute=Math.floor(gameMinutes%60),clockLabel=String(displayHour).padStart(2,'0')+':'+String(displayMinute).padStart(2,'0');if(clockLabel!==lastClockLabel){setTextIfChanged('clock',clockLabel);lastClockLabel=clockLabel}
  mapRefreshTimer-=dt;if(!insideStore&&mapRefreshTimer<=0){mapRefreshTimer=.1;drawMap(target)}
 }
@@ -1128,10 +1151,18 @@ mapBaseCtx.fillStyle='#17384a';mapBaseCtx.fillRect(-124,-124,248,248);mapBaseCtx
 for(let i=-GRID;i<=GRID;i++){const v=i*(BLOCK+ROAD)*mapScale;mapBaseCtx.fillRect(-124,v-ROAD*mapScale/2,248,ROAD*mapScale);mapBaseCtx.fillRect(v-ROAD*mapScale/2,-124,ROAD*mapScale,248)}
 mapBaseCtx.fillStyle='#536b62';for(let i=-GRID;i<GRID;i++)for(let j=-GRID;j<GRID;j++)mapBaseCtx.fillRect((i+.5)*(BLOCK+ROAD)*mapScale-BLOCK*mapScale/2,(j+.5)*(BLOCK+ROAD)*mapScale-BLOCK*mapScale/2,BLOCK*mapScale,BLOCK*mapScale);
 mapBaseCtx.restore();
-function drawMap(p){
- const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,264,264);ctx.drawImage(mapBaseCanvas,0,0);
- ctx.save();ctx.translate(132,132);ctx.fillStyle='#5ee6c4';ctx.beginPath();ctx.arc(p.x*mapScale,p.z*mapScale,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d5fff5';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+function paintMap(canvas,p,large=false){
+ const size=canvas.width,scale=size/264,ctx=canvas.getContext('2d');ctx.clearRect(0,0,size,size);ctx.drawImage(mapBaseCanvas,0,0,size,size);
+ const point=(x,z)=>({x:size/2+x*mapScale*scale,y:size/2+z*mapScale*scale});
+ // Storefront markers use the real generated shop positions.
+ for(const store of storefronts){const q=point(store.position.x,store.position.z),name=String(store.name||'SHOP').toUpperCase();ctx.save();ctx.translate(q.x,q.y);ctx.fillStyle=/CAFE|COFFEE|DINER/.test(name)?'#f2b66d':/MARKET|GREEN/.test(name)?'#8ddc91':'#76c9f1';ctx.strokeStyle='#10202a';ctx.lineWidth=1.5*scale;ctx.beginPath();ctx.arc(0,0,(large?7:3.4)*scale,0,Math.PI*2);ctx.fill();ctx.stroke();if(large){ctx.font='bold 12px system-ui';ctx.fillStyle='#fff';ctx.shadowColor='#000';ctx.shadowBlur=4;ctx.fillText(name.slice(0,22),10,-8)}ctx.restore()}
+ const carPoint=point(car.position.x,car.position.z);ctx.save();ctx.translate(carPoint.x,carPoint.y);ctx.rotate(-car.rotation.y);ctx.fillStyle='#ffd166';ctx.beginPath();ctx.moveTo(0,-(large?11:5)*scale);ctx.lineTo((large?7:3)*scale,(large?8:4)*scale);ctx.lineTo(-(large?7:3)*scale,(large?8:4)*scale);ctx.closePath();ctx.fill();ctx.restore();
+ const q=point(p.x,p.z);ctx.save();ctx.translate(q.x,q.y);ctx.fillStyle='#5ee6c4';ctx.strokeStyle='#eafff8';ctx.lineWidth=2*scale;ctx.beginPath();ctx.arc(0,0,(large?8:4)*scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-(large?16:7)*scale);ctx.lineTo((large?5:2)*scale,(large?5:2)*scale);ctx.lineTo(-(large?5:2)*scale,(large?5:2)*scale);ctx.closePath();ctx.fill();ctx.restore();
 }
+function drawMap(p){paintMap($('map'),p,false);if($('fullMap').classList.contains('open'))paintMap($('bigMap'),p,true)}
+$('mapbox').addEventListener('click',()=>{if(insideStore)return;$('fullMap').classList.add('open');$('fullMap').setAttribute('aria-hidden','false');paintMap($('bigMap'),driving?car.position:player.position,true)});
+$('mapClose').addEventListener('click',()=>{$('fullMap').classList.remove('open');$('fullMap').setAttribute('aria-hidden','true')});
+
 $('loading').style.display='none';$('hud').style.display='block';$('progress').style.width='100%';
 say('PaceCity에 오신 것을 환영합니다');
 const isMobile=mobileProfile;
