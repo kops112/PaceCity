@@ -22,18 +22,32 @@
 #crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;border:1px solid #ffffff88;border-radius:50%;transform:translate(-50%,-50%);display:none}
 #starttip{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);font-size:10px;color:#a9bac7;letter-spacing:.08em;text-align:center;width:90%}
 @media(pointer:fine){#starttip{display:block}}@media(pointer:coarse){#touch{display:block}#starttip{display:none}#mapbox{width:112px;height:112px;top:65px}}
+
+#creditsBtn{border:1px solid rgba(255,255,255,.24);background:rgba(12,22,30,.72);color:#eaf3f7;border-radius:999px;width:32px;height:32px;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
+#creditsPanel[hidden]{display:none}
+#creditsPanel{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:22px;background:rgba(3,9,14,.78);backdrop-filter:blur(8px)}
+.credits-card{position:relative;width:min(440px,100%);max-height:80vh;overflow:auto;border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:24px;background:#14222d;color:#eaf1f5;box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.credits-card h3{margin:0 36px 18px 0;font-size:18px}.credits-card p{font-size:13px;line-height:1.65;color:#c6d3db;margin:10px 0}.credits-card strong{color:#fff}.credits-close{position:absolute;right:14px;top:12px;width:32px;height:32px;border:0;border-radius:50%;background:#263b49;color:#fff;font-size:21px;cursor:pointer}
 </style>
 </head>
 <body>
 <div id="game"></div>
 <div id="loading"><div class="load-card"><div class="logo">PACE<span>CITY</span></div><div class="sub">OPEN WORLD EXPERIENCE</div><div class="bar"><i id="progress"></i></div><div class="load-note" id="loadnote">도시를 생성하는 중...</div></div></div>
 <div id="hud">
- <div class="top"><div><div class="brand">PACE<b>CITY</b></div><div class="location" id="district">DOWNTOWN DISTRICT</div></div><div class="stats"><div class="pill">MODE <strong id="mode">ON FOOT</strong></div><div class="pill">TIME <strong id="clock">16:40</strong></div></div></div>
+ <div class="top"><div><div class="brand">PACE<b>CITY</b></div><div class="location" id="district">DOWNTOWN DISTRICT</div></div><div class="stats"><div class="pill">MODE <strong id="mode">ON FOOT</strong></div><div class="pill">TIME <strong id="clock">16:40</strong></div><button id="creditsBtn" type="button" aria-label="에셋 크레딧" title="에셋 크레딧">ⓘ</button></div></div>
  <div id="mapbox"><canvas id="map" width="264" height="264"></canvas><div class="map-label">CITY MAP</div></div>
  <div id="crosshair"></div><div id="toast"></div><div id="prompt"></div>
  <div id="bottom"><div class="hint" id="hint"><b>WASD</b> 이동 · <b>SHIFT</b> 달리기<br><b>E</b> 차량 탑승 / 내리기 · <b>마우스</b> 시점</div><div class="speed" id="speed">000<small>KM/H</small></div></div>
  <div id="touch"><div class="stick" id="stick"><div class="nub" id="nub"></div></div><div class="actions"><button class="act" id="runBtn">RUN</button><button class="act primary" id="interactBtn">ENTER</button><button class="act" id="brakeBtn">BRAKE</button><button class="act" id="lookBtn">LOOK</button></div></div>
  <div id="starttip">클릭하여 마우스 시점 활성화 · ESC로 해제</div>
+</div>
+<div id="creditsPanel" hidden role="dialog" aria-modal="true" aria-labelledby="creditsTitle">
+ <div class="credits-card"><button id="creditsClose" class="credits-close" type="button" aria-label="닫기">×</button>
+  <h3 id="creditsTitle">PaceCity 에셋 크레딧</h3>
+  <p><strong>상세 시민 캐릭터 생성:</strong> Ara 3D Gen — Josh Ola (MIT License)</p>
+  <p><strong>인체·얼굴·헤어·의상 데이터:</strong> MakeHuman contributors — Data Collection AB, Joel Palmius, Jonas Hauquier (CC0 1.0)</p>
+  <p><strong>대체 시민 캐릭터:</strong> Quaternius — Ultimate Modular Men &amp; Women (CC0 1.0)</p>
+ </div>
 </div>
 
 <script>
@@ -63,6 +77,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const $=id=>document.getElementById(id), game=$('game');
+const creditsPanel=$('creditsPanel');
+$('creditsBtn').addEventListener('click',()=>{creditsPanel.hidden=false});
+$('creditsClose').addEventListener('click',()=>{creditsPanel.hidden=true});
+creditsPanel.addEventListener('click',event=>{if(event.target===creditsPanel)creditsPanel.hidden=true});
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8aa7ba);scene.fog=new THREE.FogExp2(0x8aa7ba,.00055);
 const mobileProfile=matchMedia('(pointer:coarse)').matches||innerWidth<900;
 const lowEndProfile=mobileProfile&&((navigator.hardwareConcurrency||4)<=6||(navigator.deviceMemory||4)<=4);
