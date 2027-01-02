@@ -27,7 +27,9 @@ Install Node.js 22+, then run `npm install`, `npm run dev`. The production web b
 - Third-person character movement and sprinting
 - Drivable player car with acceleration, steering, braking and building collision
 - Player movement with building collision boundaries
-- Ambient traffic vehicles
+- Lane-based traffic AI with lane keeping, intersection turns, following-distance braking, wheel animation and mobile-scaled vehicle counts
+- Instanced animated pedestrian crowds with sidewalk loops, local crowd separation and player avoidance
+- Procedural named storefronts with enter/exit prompts and a furnished reusable shop interior
 - Responsive HUD, full-world minimap, district label and mobile touch controls
 - Expanded city grid: 19 × 19 blocks (361 building plots), approximately 1.98 km across between outer grid edges
 - Scaled ground and ocean planes with a longer camera draw distance
@@ -35,7 +37,7 @@ Install Node.js 22+, then run `npm install`, `npm run dev`. The production web b
 - Instanced building windows and vegetation to reduce repeated-mesh draw calls
 
 ## Roadmap
-This is the first playable foundation, not a finished AAA production. Next milestones: collision and navigation, richer pedestrian/traffic AI, mission and interaction systems, police response, interiors and shops, improved vehicle physics, audio, optimized art assets, save/load and mobile packaging. Production-grade realism requires authored or licensed 3D assets, animation, sound, QA and performance profiling on target devices.
+This is the first playable foundation, not a finished AAA production. Next milestones: richer traffic signals and junction right-of-way, pedestrian crossing behavior, shop-specific activities and inventory, improved vehicle physics, audio, optimized art assets, save/load and mobile packaging. Production-grade realism requires authored or licensed 3D assets, animation, sound, QA and performance profiling on target devices.
 
 ## Technical notes
 - Vite bundles Three.js locally; use `npm run build` for the production bundle.
@@ -45,7 +47,7 @@ This is the first playable foundation, not a finished AAA production. Next miles
 
 ## Mobile performance targets
 
-The mobile preset prioritizes stable frame pacing while preserving higher quality on capable phones. Low-end devices use a capped 1.0 render pixel ratio without real-time shadows; typical phones use 1.2 without real-time shadows; high-end phones (when hardware hints report at least 8 CPU cores and 6 GB memory) use up to 1.45 and 768px shadows. The city grid is 19 × 19 blocks (361 building plots), about 1.98 km across between outer grid edges; the ground plane spans 2.48 km. Repeated windows and vegetation use `InstancedMesh` batches, and collision checks use nearby spatial buckets rather than scanning every building. The minimap shows the whole city. These are implementation safeguards, not measured FPS guarantees; final profiling still needs to be done on physical Android devices across low-, mid- and high-tier hardware.
+Traffic and pedestrians scale by device tier (8/14/22 traffic cars and 7/12/24 pedestrians from low-end mobile through desktop). Pedestrian body parts are GPU-instanced, with four crowd draw batches; crowd separation uses spatial buckets. The mobile preset prioritizes stable frame pacing while preserving higher quality on capable phones. Low-end devices use a capped 1.0 render pixel ratio without real-time shadows; typical phones use 1.2 without real-time shadows; high-end phones (when hardware hints report at least 8 CPU cores and 6 GB memory) use up to 1.45 and 768px shadows. The city grid is 19 × 19 blocks (361 building plots), about 1.98 km across between outer grid edges; the ground plane spans 2.48 km. Repeated windows and vegetation use `InstancedMesh` batches, and collision checks use nearby spatial buckets rather than scanning every building. The minimap shows the whole city. These are implementation safeguards, not measured FPS guarantees; final profiling still needs to be done on physical Android devices across low-, mid- and high-tier hardware.
 
 ## Android APK
 
