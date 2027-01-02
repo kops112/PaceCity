@@ -472,8 +472,8 @@ function enterStore(store){
  if(driving)return;
  activeStore=store;outsideStorePosition.copy(player.position);outsideStoreHeading=heading;insideStore=true;interiorDoor.rotation.y=Math.PI/2;
  player.position.set(0,-220,4.45);player.rotation.y=0;heading=0;velocity.set(0,0,0);
- $('district').textContent=store.name;$('mapbox').style.display='none';$('mode').textContent='IN STORE';$('interactBtn').textContent='EXIT';
- $('prompt').innerHTML='<b>E / EXIT</b> · 가게 밖으로 나가기';$('prompt').style.display='block';say(store.name+'에 입장했습니다');
+ $('district').textContent=store.name;$('mapbox').style.display='none';$('mode').textContent='IN STORE';setTextIfChanged('interactBtn','EXIT');
+ setHTMLIfChanged('prompt','<b>E / EXIT</b> · 가게 밖으로 나가기');$('prompt').style.display='block';say(store.name+'에 입장했습니다');
 }
 function leaveStore(){
  insideStore=false;nearCounter=false;interiorDoor.rotation.y=0;player.position.copy(outsideStorePosition);heading=outsideStoreHeading;player.rotation.y=heading;velocity.set(0,0,0);
@@ -521,14 +521,14 @@ function update(dt){
  const desired=target.clone().add(new THREE.Vector3(0,2.1,0)).add(offset);
  camera.position.lerp(desired,1-Math.exp(-dt*5));camera.lookAt(target.x,target.y+1.35,target.z);
  const localX=Math.abs(target.x),localZ=Math.abs(target.z);
- if(insideStore){$('district').textContent=activeStore.name}else{$('district').textContent=(localX<130&&localZ<130?'CENTRAL DOWNTOWN':localX>LIMIT-130?'WATERFRONT DISTRICT':'MIDTOWN DISTRICT')}
+ if(insideStore){setTextIfChanged('district',activeStore.name)}else{setTextIfChanged('district',(localX<130&&localZ<130?'CENTRAL DOWNTOWN':localX>LIMIT-130?'WATERFRONT DISTRICT':'MIDTOWN DISTRICT'))}
  storeScanTimer-=dt;
  if(driving||insideStore){nearbyStore=null;nearbyStoreDistance=Infinity;storeScanTimer=0}
  else if(storeScanTimer<=0){storeScanTimer=.2;nearbyStore=null;nearbyStoreDistance=Infinity;for(const store of storefronts){const dx=player.position.x-store.position.x,dz=player.position.z-store.position.z,d2=dx*dx+dz*dz;if(d2<nearbyStoreDistance){nearbyStoreDistance=d2;nearbyStore=store}}nearbyStoreDistance=Math.sqrt(nearbyStoreDistance)}
- if(insideStore){nearCounter=Math.hypot(player.position.x,player.position.z+2.4)<2.8;if(nearCounter){$('prompt').innerHTML='<b>E / TALK</b> · 직원과 대화하기';$('interactBtn').textContent='TALK'}else{$('prompt').innerHTML='<b>E / EXIT</b> · 가게 밖으로 나가기';$('interactBtn').textContent='EXIT'}$('prompt').style.display='block'}
- else if(nearbyStore&&nearbyStoreDistance<6.5){$('prompt').innerHTML='<b>E / ENTER</b> · '+nearbyStore.name+' 입장';$('prompt').style.display='block';$('interactBtn').textContent='SHOP'}
- else if(!driving&&player.position.distanceTo(car.position)<5.2){$('prompt').innerHTML='<b>E / ENTER</b> · 차량 탑승';$('prompt').style.display='block';$('interactBtn').textContent='CAR'}
- else{$('prompt').style.display='none';$('interactBtn').textContent=driving?'EXIT':'ENTER'}
+ if(insideStore){nearCounter=Math.hypot(player.position.x,player.position.z+2.4)<2.8;if(nearCounter){setHTMLIfChanged('prompt','<b>E / TALK</b> · 직원과 대화하기');setTextIfChanged('interactBtn','TALK')}else{setHTMLIfChanged('prompt','<b>E / EXIT</b> · 가게 밖으로 나가기');setTextIfChanged('interactBtn','EXIT')}$('prompt').style.display='block'}
+ else if(nearbyStore&&nearbyStoreDistance<6.5){setHTMLIfChanged('prompt','<b>E / ENTER</b> · '+nearbyStore.name+' 입장');$('prompt').style.display='block';setTextIfChanged('interactBtn','SHOP')}
+ else if(!driving&&player.position.distanceTo(car.position)<5.2){setHTMLIfChanged('prompt','<b>E / ENTER</b> · 차량 탑승');$('prompt').style.display='block';setTextIfChanged('interactBtn','CAR')}
+ else{$('prompt').style.display='none';setTextIfChanged('interactBtn',driving?'EXIT':'ENTER')}
  const clockLabel='16:'+String(Math.floor((clock*2)%60)).padStart(2,'0');if(clockLabel!==lastClockLabel){setTextIfChanged('clock',clockLabel);lastClockLabel=clockLabel}
  mapRefreshTimer-=dt;if(!insideStore&&mapRefreshTimer<=0){mapRefreshTimer=.1;drawMap(target)}
 }
