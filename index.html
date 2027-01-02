@@ -18,6 +18,7 @@
 #prompt{position:absolute;left:50%;bottom:25%;transform:translateX(-50%);display:none;padding:10px 14px;border-radius:10px;background:#07131de8;border:1px solid #5ee6c477;color:#eaf8f5;font-size:11px;letter-spacing:.04em;white-space:nowrap;box-shadow:0 8px 24px #0007}#prompt b{color:#5ee6c4}
 #touch{position:absolute;inset:0;display:none;pointer-events:none}.stick{position:absolute;bottom:34px;left:24px;width:118px;height:118px;border-radius:50%;background:#dceeff13;border:1px solid #ffffff30;pointer-events:auto;touch-action:none}.nub{position:absolute;width:48px;height:48px;left:34px;top:34px;border-radius:50%;background:#c8e9f044;border:1px solid #ffffff70;box-shadow:0 3px 15px #0005}
 .actions{position:absolute;right:22px;bottom:34px;display:grid;grid-template-columns:repeat(2,58px);gap:10px;pointer-events:auto}.act{width:58px;height:58px;border-radius:50%;border:1px solid #ffffff50;background:#0a1b28b8;color:white;font-weight:800;font-size:10px;backdrop-filter:blur(8px);touch-action:none}.act.primary{background:#3bd3b4d9;color:#061b1b;border-color:#a5fff0}.act:active{transform:scale(.94)}
+#hud.driving #runBtn{background:#42d8ad;color:#06221b;border-color:#a5fff0}#hud.driving #stick{border-color:#5ee6c488;background:#5ee6c41c}#hud.driving #nub{background:#5ee6c477;border-color:#b5fff0}
 #crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;border:1px solid #ffffff88;border-radius:50%;transform:translate(-50%,-50%);display:none}
 #starttip{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);font-size:10px;color:#a9bac7;letter-spacing:.08em;text-align:center;width:90%}
 @media(pointer:fine){#starttip{display:block}}@media(pointer:coarse){#touch{display:block}#starttip{display:none}#mapbox{width:112px;height:112px;top:65px}}
@@ -369,8 +370,8 @@ function say(s){const t=$('toast');t.textContent=s;t.classList.add('show');clear
 function toggleVehicle(){
  if(insideStore){if(nearCounter){say(activeStore.name+': 어서 오세요! 편하게 둘러보세요.');return}leaveStore();return}
  if(!driving&&nearbyStore&&player.position.distanceTo(nearbyStore.position)<6.5){enterStore(nearbyStore);return}
- if(!driving&&player.position.distanceTo(car.position)<5.2){driving=true;player.visible=false;$('mode').textContent='DRIVING';$('hint').innerHTML='<b>W / ↑</b> 가속 · <b>S / ↓</b> 후진<br><b>A D</b> 조향 · <b>SPACE</b> 브레이크 · <b>E</b> 하차';say('차량에 탑승했습니다')}
- else if(driving){driving=false;player.visible=true;player.position.set(car.position.x+3,0,car.position.z);heading=car.rotation.y;$('mode').textContent='ON FOOT';$('hint').innerHTML='<b>WASD</b> 이동 · <b>SHIFT</b> 달리기<br><b>E</b> 차량 탑승 / 내리기 · <b>마우스</b> 시점';say('차량에서 내렸습니다')}
+ if(!driving&&player.position.distanceTo(car.position)<5.2){driving=true;player.visible=false;$('hud').classList.add('driving');$('runBtn').textContent='GAS';$('mode').textContent='DRIVING';$('hint').innerHTML=mobileProfile?'<b>조이스틱 ↑↓</b> 가속 / 후진 · <b>←→</b> 조향<br><b>GAS</b> 가속 · <b>BRAKE</b> 제동 · <b>EXIT</b> 하차':'<b>W / ↑</b> 가속 · <b>S / ↓</b> 후진<br><b>A D</b> 조향 · <b>SPACE</b> 브레이크 · <b>E</b> 하차';say('차량에 탑승했습니다')}
+ else if(driving){driving=false;player.visible=true;$('hud').classList.remove('driving');$('runBtn').textContent='RUN';player.position.set(car.position.x+3,0,car.position.z);heading=car.rotation.y;$('mode').textContent='ON FOOT';$('hint').innerHTML=mobileProfile?'<b>왼쪽 패드</b> 이동 · <b>RUN</b> 달리기<br><b>SHOP / CAR</b> 상호작용 · <b>LOOK</b> 시점 조작':'<b>WASD</b> 이동 · <b>SHIFT</b> 달리기<br><b>E</b> 차량 탑승 / 내리기 · <b>마우스</b> 시점';say('차량에서 내렸습니다')}
  else say('차량 가까이에서 E 또는 ENTER를 누르세요');
 }
 function clampWorld(o){o.position.x=THREE.MathUtils.clamp(o.position.x,-LIMIT-35,LIMIT+35);o.position.z=THREE.MathUtils.clamp(o.position.z,-LIMIT-35,LIMIT+35)}
@@ -420,8 +421,10 @@ const clockObj=new THREE.Clock();
 function update(dt){
  clock+=dt;const forward=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)),right=new THREE.Vector3(forward.z,0,-forward.x);
  if(driving){
-  const throttle=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
-  const steer=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);
+  let throttle=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+  if(mobileProfile&&Math.abs(joy.y)>.12)throttle=-joy.y;
+  if(runTouch)throttle=1;
+  const steer=THREE.MathUtils.clamp((keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0)+joy.x,-1,1);
   car.userData.speed=THREE.MathUtils.damp(car.userData.speed,throttle*(throttle<0?8:32),dt,throttle?1.7:2.3);
   if(keys.Space)car.userData.speed=THREE.MathUtils.damp(car.userData.speed,0,dt,7);
   car.rotation.y-=steer*dt*Math.min(1.5,Math.abs(car.userData.speed)*.055)*Math.sign(car.userData.speed||1);
