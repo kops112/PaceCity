@@ -40,14 +40,14 @@ If models from this pack are integrated later, preserve the original GLB files a
 These are approved source candidates only; their texture files have not yet been bundled in PaceCity. The current runtime PBR detail maps are generated locally as a dependency-free fallback. Import selected 1K/2K JPG maps (diffuse, GL normal, roughness) into `assets/textures/` only after verifying file integrity and Android build size.
 
 
-## Integrated pedestrian characters: Quaternius Ultimate Modular Humans
+## Fallback pedestrian characters: Quaternius Ultimate Modular Humans
 
 - Original creator: **Quaternius**.
 - Source mirror: https://github.com/agentkaerf/FreeModels (pinned source revision: `db3df04d1e4714298a09510b26fb6de6645138a2`).
 - Original asset packs: Ultimate Modular Men (February 2022) and Ultimate Modular Women (April 2022).
 - License: **CC0 1.0 Universal**, confirmed in both pack `License.txt` files.
 - Selected models: Casual_2, Casual_Hoodie, Casual, Formal (GLTF, embedded data buffers).
-- Build integration: Android and GitHub Pages workflows download the four selected GLTF files into `public/assets/characters/` before Vite builds. The source binaries are not duplicated in the Git repository; the pinned revision makes builds reproducible.
+- Build integration: Android and GitHub Pages workflows download the four selected GLTF files into `public/assets/characters/` before Vite builds. These are fallback models only; the primary nearby citizens now use Ara 3D Gen / MakeHuman models.
 - Runtime use: Three.js GLTFLoader + SkeletonUtils; nearby pedestrians use rigged models and Walk / Idle_Neutral animation clips. Farther pedestrians retain the existing instanced low-detail fallback for mobile performance.
 - Visual variation: per-instance skin, hair, eyebrow and clothing material colors; young-adult, adult and older-adult presentation variants. These are visual game variants, not claims of exact real-world demographic classification.
 - In-game credit: **"Character models: Quaternius — Ultimate Modular Men & Women (CC0 1.0)."**
