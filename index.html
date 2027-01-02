@@ -490,6 +490,8 @@ const buildingMat=new THREE.MeshStandardMaterial({color:0xffffff,map:facadeTextu
 const roofMat=mat(0x303c43,.9);
 const cityChunkList=[...renderChunks.values()];let cityChunkIndex=0;
 for(const chunk of cityChunkList){
+ setLoadProgress(46+(cityChunkIndex/cityChunkList.length)*38,'건물 메시 준비 중... '+cityChunkIndex+' / '+cityChunkList.length);
+ await nextBuildFrame();
  const addFacilityBatch=(field,material,maxDistance)=>{const data=chunk[field];if(!data.length)return;const mesh=new THREE.InstancedMesh(boxGeo,material,data.length);data.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:mobileProfile?Math.min(maxDistance,760):maxDistance+300})};
  addFacilityBatch('facilityGlass',glassMat,980);
  addFacilityBatch('facilityCanopies',mat(0x263e4b,.3,.62),760);
@@ -541,8 +543,7 @@ for(const chunk of cityChunkList){
  if(chunk.trunks.length){const mesh=new THREE.InstancedMesh(treeTrunkGeo,trunkMat,chunk.trunks.length);chunk.trunks.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
  if(chunk.crowns.length){const mesh=new THREE.InstancedMesh(treeCrownGeo,treeMat,chunk.crowns.length);chunk.crowns.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();city.add(mesh);chunk.lodMeshes.push({mesh,maxDistance:1050})}
  cityChunkIndex++;
- setLoadProgress(46+(cityChunkIndex/cityChunkList.length)*38,'건물과 거리 디테일을 배치하는 중... '+cityChunkIndex+' / '+cityChunkList.length);
- await nextBuildFrame();
+ setLoadProgress(46+(cityChunkIndex/cityChunkList.length)*38,'건물과 거리 디테일 배치 완료... '+cityChunkIndex+' / '+cityChunkList.length);
 }
 // Batch storefront architecture into a small fixed set of meshes for mobile rendering.
 function addStoreBatch(matrices,material,geometry=boxGeo,color=null){
