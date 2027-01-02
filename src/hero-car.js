@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { upgradeCars } from './vehicles.js';
 import { upgradeGeometry } from './upgrade-geometry.js';
 
-// High-poly player car: "Car Concept" by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH, CC BY 4.0.
+// High-poly cars: "Car Concept" by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH, CC BY 4.0.
 export function upgradeHeroCar(car, renderer) {
   let root = car;
   while (root.parent) root = root.parent;
@@ -35,8 +35,42 @@ export function upgradeHeroCar(car, renderer) {
     for (const child of car.children) child.visible = false;
     car.add(model);
     car.userData.wheels = [];
+    detailNearbyTraffic(root, car, model);
   }).catch(error => {
     console.warn('PaceCity hero car unavailable:', error);
     upgradeCars([car]);
   });
+}
+
+// Only the 3 closest traffic cars (within 30 m) get the high-poly model, to protect frame rate.
+function detailNearbyTraffic(root, player, model) {
+  const traffic = root.children.filter(o => o !== player && o.userData.vehicleStyle)
+    .map(car => {
+      const detail = model.clone(true);
+      detail.visible = false;
+      car.add(detail);
+      return { car, detail, hidden: new Set() };
+    });
+  setInterval(() => {
+    const near = traffic
+      .map(t => [t, t.car.position.distanceTo(player.position)])
+      .filter(([, distance]) => distance < 30)
+      .sort((a, b) => a[1] - b[1])
+      .slice(0, 3)
+      .map(([t]) => t);
+    for (const t of traffic) {
+      t.detail.visible = near.includes(t);
+      if (t.detail.visible) {
+        for (const child of t.car.children) {
+          if (child !== t.detail && child.visible) {
+            child.visible = false;
+            t.hidden.add(child);
+          }
+        }
+      } else {
+        for (const child of t.hidden) child.visible = true;
+        t.hidden.clear();
+      }
+    }
+  }, 250);
 }

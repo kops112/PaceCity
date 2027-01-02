@@ -1,1 +1,1 @@
-High-poly geometry pass: src/upgrade-geometry.js
+High-poly pass: city primitives and nearby traffic cars
